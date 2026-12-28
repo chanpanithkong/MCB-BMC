@@ -2,35 +2,28 @@
 
 import React, { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { Activity, Users } from "lucide-react";
+import Link from "next/link";
+import { CircleCheck, ClipboardList } from "lucide-react";
 import { useAuth } from "@/components/auth-provider";
 import { type Period, type PeriodReport, PerformanceCard, PeriodSwitch } from "@/components/performance-card";
-import { apiFetch, formatUSD } from "@/lib/api";
+import { apiFetch } from "@/lib/api";
 import { formatDateTime } from "@/lib/i18n";
 import { NAV_GROUPS } from "@/lib/nav";
-import { Card, PageHeader, StatCard } from "@/components/ui";
-
-interface Kpi {
-  key: string;
-  label: string;
-  value: number;
-  format?: "number" | "usd" | "percent";
-}
+import { Card, Notice, PageHeader, Section, StatCard } from "@/components/ui";
 
 interface Summary {
-  kpis: Kpi[];
+  kpis: { key: string; label: string; value: number; href: string }[];
+  /** Provinces, districts, communes, villages; nothing for roles without the register of places. */
+  places: number[] | null;
+  scope: "authority" | "own";
   performance: PeriodReport;
-  recent_activity: { action: string; entity_type: string; entity_id: string; created_at: string }[];
+  recent_activity: { action: string; actor: string; entity_id: string; created_at: string }[];
 }
 
-function fmt(k: Kpi) {
-  if (k.format === "usd") return formatUSD(k.value);
-  if (k.format === "percent") return `${k.value.toFixed(1)}%`;
-  return k.value.toLocaleString("en-US");
-}
+const PLACES = [["Provinces", "/provinces"], ["Districts", "/districts"], ["Communes", "/communes"], ["Villages", "/villages"]] as const;
 
 export default function DashboardPage() {
-  const { can, lang, t, tr } = useAuth();
+  const { can, lang, tr } = useAuth();
   const router = useRouter();
   const allowed = can("dashboard");
   const [data, setData] = useState<Summary | null>(null);
@@ -40,7 +33,7 @@ export default function DashboardPage() {
   // Everybody arrives here after signing in; a role without the dashboard goes on to its first own page.
   useEffect(() => {
     if (allowed) return;
-    const first = NAV_GROUPS.flatMap((g) => g.items).find((i) => can(i.module));
+    const first = NAV_GROUPS.flatMap((g) => g.items).find((i) => can(i.module, i.letter));
     router.replace(first?.href ?? "/account");
   }, [allowed, can, router]);
 
@@ -63,38 +56,46 @@ export default function DashboardPage() {
 
   return (
     <div className="space-y-5">
-      <PageHeader title={t.nav.dashboard} subtitle={tr("Key figures and recent activity")} action={<PeriodSwitch value={period} onChange={setPeriod} />} />
-      {err && <Card className="p-4 text-sm text-rose-600">{err}</Card>}
+      <PageHeader title="Dashboard" subtitle="What waits for you, and what was done" action={<PeriodSwitch value={period} onChange={setPeriod} />} />
+      {err && <Notice tone="danger">{err}</Notice>}
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
         {(data?.kpis ?? []).map((k) => (
-          <StatCard key={k.key} label={tr(k.label)} value={fmt(k)} icon={<Users className="size-4" />} />
+          <Link key={k.key} href={k.href} className="rounded-xl focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none">
+            <StatCard label={k.label} value={k.value.toLocaleString("en-US")} accent={k.value ? "gold" : "success"} icon={k.value ? <ClipboardList className="size-4" /> : <CircleCheck className="size-4" />} />
+          </Link>
         ))}
       </div>
-      {/* Replace the measures with the main figures of the SRS, e.g. revenue and cost with format={formatUSD}. */}
+      {data?.places && (
+        <Card className="grid grid-cols-2 gap-px overflow-hidden bg-border sm:grid-cols-4">
+          {PLACES.map(([name, href], i) => (
+            <Link key={href} href={href} className="bg-card px-5 py-3.5 transition-colors hover:bg-accent/50">
+              <span className="block text-xs text-muted-foreground khmer-safe">{tr(name)}</span>
+              <span className="text-lg font-semibold tabular-nums">{data.places?.[i].toLocaleString("en-US")}</span>
+            </Link>
+          ))}
+        </Card>
+      )}
       {data && (
         <PerformanceCard
-          title="Activity"
+          title={data.scope === "own" ? "My recorded steps" : "Recorded steps of the authority"}
           report={data.performance}
-          measures={[{ key: "actions", label: "Recorded actions" }]}
+          measures={[{ key: "actions", label: "Recorded steps" }]}
           format={(v) => v.toLocaleString("en-US")}
         />
       )}
-      <Card className="p-4">
-        <h2 className="mb-3 flex items-center gap-2 text-sm font-semibold">
-          <Activity className="size-4 text-primary" /> {tr("Recent Activity")}
-        </h2>
-        <ul className="divide-y divide-border text-sm">
-          {(data?.recent_activity ?? []).map((a, i) => (
-            <li key={i} className="flex items-center justify-between gap-3 py-2">
-              <span>
-                <b className="font-medium">{a.action}</b> · {a.entity_type}
-              </span>
-              <span className="text-xs text-muted-foreground tabular-nums whitespace-nowrap">{formatDateTime(a.created_at, lang)}</span>
-            </li>
-          ))}
-          {data && data.recent_activity.length === 0 && <li className="py-6 text-center text-muted-foreground">{t.common.empty}</li>}
-        </ul>
-      </Card>
+      {data && (
+        <Section title={data.scope === "own" ? "My last steps" : "Last steps of the authority"}>
+          <ul className="divide-y divide-border text-sm">
+            {data.recent_activity.map((a, i) => (
+              <li key={i} className="flex flex-wrap items-center justify-between gap-x-3 py-2">
+                <span className="min-w-0"><b className="font-medium">{a.action}</b> <span className="text-muted-foreground">· {a.actor}</span></span>
+                <span className="text-xs whitespace-nowrap text-muted-foreground tabular-nums">{formatDateTime(a.created_at, lang)}</span>
+              </li>
+            ))}
+            {data.recent_activity.length === 0 && <li className="py-6 text-center text-muted-foreground khmer-safe">{tr("No records found")}</li>}
+          </ul>
+        </Section>
+      )}
     </div>
   );
 }

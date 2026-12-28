@@ -3,7 +3,7 @@
 import React, { useCallback, useEffect, useState } from "react";
 import { Mail, MessageSquare, RefreshCw, Save, Send, Webhook } from "lucide-react";
 import { useAuth } from "@/components/auth-provider";
-import { Badge, Button, Input, Section, Select, Th } from "@/components/ui";
+import { Badge, Button, Field, Input, Section, Select, Th } from "@/components/ui";
 import { apiFetch } from "@/lib/api";
 import { formatDateTime } from "@/lib/i18n";
 
@@ -59,19 +59,6 @@ const LOOK: Record<Kind, { title: string; help: string; icon: React.ComponentTyp
 };
 
 const STATUS_TONE = { sent: "emerald", queued: "amber", sending: "amber", failed: "rose" } as const;
-
-function Field({ label, required = false, children }: { label: string; required?: boolean; children: React.ReactNode }) {
-  const { tr } = useAuth();
-  return (
-    <div>
-      <p className="mb-1 text-xs font-medium text-muted-foreground khmer-safe">
-        {tr(label)}
-        {required ? <span className="text-danger"> *</span> : null}
-      </p>
-      {children}
-    </div>
-  );
-}
 
 function ChannelCard({ saved, categories, onChanged }: { saved: Channel; categories: AlertType[]; onChanged: () => Promise<void> }) {
   const { tr } = useAuth();

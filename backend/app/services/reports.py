@@ -1,0 +1,116 @@
+"""Registers and reports of phase 1 (SRS Section 17): RPT-01, 02, 14, 15, 16, 17, 18, 19. Every one keeps to the rights of the reader."""
+from dataclasses import dataclass
+from datetime import date, timedelta
+from typing import Any, Awaitable, Callable
+
+from sqlalchemy import select
+
+from app.core.deps import CurrentUser
+from app.models.auth import Tenant, User
+from app.models.base import as_utc, utc_now
+from app.models.geography import Province
+from app.models.jurisdiction import Jurisdiction, LicenceClass, PolicyVersion
+from app.models.languages import LocalePack, TemplateReview
+from app.models.licensing import Template
+from app.models.migration import Batch
+from app.models.operations import RecoveryRun, ServiceSite
+from app.models.oversight import Event
+from app.models.privacy import Disclosure, PrivacyCase
+from app.services.documents import font_digest
+from app.services.policy import day_start
+
+Rows = list[list[Any]]
+
+
+@dataclass
+class Report:
+    code: str
+    title: str
+    module: str
+    columns: list[str]
+    run: Callable[..., Awaitable[Rows]]
+    note: str = ""
+
+
+def _span(stmt, column, start, end, me):
+    return stmt.where(column >= day_start(start, me.zone), column < day_start(end + timedelta(days=1), me.zone))
+
+
+def _time(value, me: CurrentUser) -> str:
+    return as_utc(value).astimezone(me.zone).strftime("%Y-%m-%d %H:%M") if value else ""
+
+
+async def _access(db, me, start: date, end: date) -> Rows:
+    stmt = select(Tenant).order_by(Tenant.office_code)
+    if not me.user.is_installation_admin:
+        stmt = stmt.where(Tenant.id == me.tenant.id)
+    return [[str(t.id), t.office_code, t.office_name] for t in (await db.execute(_span(stmt, Tenant.created_at, start, end, me))).scalars()]
+
+
+async def _geography(db, me, start, end) -> Rows:
+    return [[str(r.id), me.tenant.office_code, r.branch_code, r.name_kh, r.name_en] for r in (await db.execute(_span(select(Province).order_by(Province.branch_code), Province.created_at, start, end, me))).scalars()]
+
+
+async def _migration(db, me, start, end) -> Rows:
+    return [[str(r.id), me.tenant.office_code, r.file_digest, _time(r.captured_at, me)] for r in (await db.execute(_span(select(Batch).order_by(Batch.captured_at), Batch.created_at, start, end, me))).scalars()]
+
+
+async def _oversight(db, me, start, end) -> Rows:
+    rows = (await db.execute(_span(select(Event).order_by(Event.seq_no.desc()).limit(20000), Event.occurred_at, start, end, me))).scalars()
+    return [[str(r.id), me.tenant.office_code, r.actor_ref, r.event_type, r.object_ref, _time(r.occurred_at, me)] for r in rows]
+
+
+async def _coverage(db, me, start, end) -> Rows:
+    """At the end of the chosen period: exactly one ratified version per office and class, anything else is a gap."""
+    at = min(day_start(end + timedelta(days=1), me.zone) - timedelta(seconds=1), max(utc_now(), day_start(end, me.zone)))
+    people = {u.id: u.username for u in (await db.execute(select(User))).scalars()}
+    rows: Rows = []
+    for office in (await db.execute(select(Jurisdiction).order_by(Jurisdiction.office_ref))).scalars():
+        policies = {p.id: p for p in (await db.execute(select(PolicyVersion).where(PolicyVersion.jurisdiction_id == office.id))).scalars()}
+        classes = (await db.execute(select(LicenceClass).where(LicenceClass.policy_version_id.in_(list(policies))))).scalars().all() if policies else []
+        for code in sorted({c.class_code for c in classes}) or ["-"]:
+            live = [p for p in (policies[c.policy_version_id] for c in classes if c.class_code == code) if p.state == "RATIFIED" and as_utc(p.effective_at) <= at and (p.ends_at is None or as_utc(p.ends_at) > at)]
+            gap = "" if len(live) == 1 else f"{len(live)} active"
+            for p in live or [None]:
+                rows.append([office.office_ref, code, p.version_no if p else "", _time(p.effective_at, me) if p else "", _time(p.ends_at, me) if p else "", people.get(p.approver_id, "") if p else "", gap])
+    return rows
+
+
+async def _readiness(db, me, start, end) -> Rows:
+    people = {u.id: u.username for u in (await db.execute(select(User))).scalars()}
+    tags = {p.id: p.language_tag for p in (await db.execute(select(LocalePack))).scalars()}
+    reviews = (await db.execute(select(TemplateReview).order_by(TemplateReview.created_at.desc()))).scalars().all()
+    rows: Rows = []
+    for t in (await db.execute(select(Template).order_by(Template.form_kind, Template.variant, Template.locale, Template.revision_no))).scalars():
+        r = next((r for r in reviews if r.template_id == t.id and r.state == "SIGNED"), next((r for r in reviews if r.template_id == t.id), None))
+        state = "MISSING" if r is None else "OUTDATED FONT" if r.state == "SIGNED" and r.font_digest != font_digest() else r.state
+        rows.append([t.form_kind, t.variant, t.revision_no, tags.get(r.locale_pack_id, t.locale) if r else t.locale, r.font_digest[:16] if r and r.font_digest else "", state, people.get(r.reviewer_id, "") if r else ""])
+    return rows
+
+
+async def _privacy(db, me, start, end) -> Rows:
+    rows: Rows = []
+    for c in (await db.execute(_span(select(PrivacyCase).order_by(PrivacyCase.deadline_at), PrivacyCase.deadline_at, start, end, me))).scalars():
+        grant = (await db.execute(select(Disclosure.expires_at).where(Disclosure.privacy_case_id == c.id, Disclosure.expires_at.is_not(None)).order_by(Disclosure.expires_at.desc()).limit(1))).scalar_one_or_none()
+        rows.append([str(c.id), c.request_type, _time(c.deadline_at, me), c.state, c.decision_ref or "", _time(grant, me)])
+    return rows
+
+
+async def _recovery(db, me, start, end) -> Rows:
+    rows: Rows = []
+    for r, s in (await db.execute(_span(select(RecoveryRun, ServiceSite).join(ServiceSite, ServiceSite.id == RecoveryRun.service_site_id).order_by(RecoveryRun.started_at.desc()), RecoveryRun.started_at, start, end, me))).all():
+        minutes = round((as_utc(r.restored_at) - as_utc(r.started_at)).total_seconds() / 60) if r.restored_at else ""
+        rows.append([s.region_code, r.checkpoint_ref, s.fence_epoch, minutes, r.evidence_ref, r.state, len(r.differences or [])])
+    return rows
+
+
+REPORTS = {r.code: r for r in [
+    Report("RPT-01", "Staff access register", "iam", ["Reference", "Office code", "Office name"], _access),
+    Report("RPT-02", "Administrative geography register", "geo", ["Reference", "Authority", "Branch code", "Name (Khmer)", "Name (English)"], _geography),
+    Report("RPT-14", "Access migration register", "mig", ["Reference", "Authority", "Digest (SHA-256)", "Copied from Access"], _migration),
+    Report("RPT-15", "Oversight and retention register", "aud", ["Reference", "Authority", "Actor", "Event", "Record", "Time"], _oversight, "The newest 20,000 events"),
+    Report("RPT-16", "Policy coverage", "jur", ["Office", "Class", "Version", "In force from", "Until (not included)", "Approver", "Gap"], _coverage, "As of the last day of the period"),
+    Report("RPT-17", "Certificate language readiness", "loc", ["Form type", "Variant", "Revision", "Language", "Font", "Proof", "Reviewer"], _readiness, "All templates, whatever the period"),
+    Report("RPT-18", "Privacy request queue", "gov", ["Case ID", "Request", "Answer until", "State", "Decision", "Link works until"], _privacy, "By the day of the deadline"),
+    Report("RPT-19", "Regional recovery evidence", "ops", ["Region", "Restored backup", "Epoch", "Minutes", "Source of the evidence", "State", "Differences"], _recovery),
+]}

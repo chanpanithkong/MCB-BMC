@@ -21,7 +21,7 @@ interface Item {
 const TONE = { CRITICAL: "rose", WARNING: "amber", INFO: "blue" } as const;
 
 export default function NotificationsPage() {
-  const { tr, t } = useAuth();
+  const { tr, ts } = useAuth();
   const [items, setItems] = useState<Item[]>([]);
   const load = useCallback(async () => {
     const d = await apiFetch<{ items: Item[] }>("/notifications");
@@ -35,7 +35,7 @@ export default function NotificationsPage() {
     <div className="space-y-5">
       <PageHeader
         title={tr("Notifications")}
-        subtitle={tr("System alerts, approvals and reminders")}
+        subtitle="Reminders, approvals and warnings for your roles"
         action={
           <Button variant="outline" onClick={async () => { await apiFetch("/notifications/read-all", { method: "POST" }); await load(); }}>
             <CheckCheck className="h-4 w-4" /> {tr("Mark all read")}
@@ -44,13 +44,13 @@ export default function NotificationsPage() {
       />
       <Card className="divide-y divide-border">
         {items.map((n) => (
-          <div key={n.id} className={`flex items-start justify-between gap-4 p-4 ${n.is_read ? "opacity-60" : ""}`}>
-            <div>
-              <div className="flex items-center gap-2">
-                <Badge tone={TONE[n.severity]} dot>{n.severity}</Badge>
-                <span className="font-medium">{n.title}</span>
+          <div key={n.id} className={`flex flex-wrap items-start justify-between gap-4 p-4 ${n.is_read ? "opacity-60" : ""}`}>
+            <div className="min-w-0 flex-1 basis-60">
+              <div className="flex flex-wrap items-center gap-2">
+                <Badge tone={TONE[n.severity]} dot>{ts(n.severity)}</Badge>
+                <span className="font-medium khmer-safe">{tr(n.title)}</span>
               </div>
-              <p className="mt-1 text-sm text-muted-foreground">{n.message}</p>
+              <p className="mt-1 text-sm text-muted-foreground khmer-safe">{tr(n.message)}</p>
               <p className="mt-1 text-xs text-muted-foreground">{formatDateTime(n.created_at)}</p>
             </div>
             <div className="flex shrink-0 gap-2">
@@ -63,7 +63,7 @@ export default function NotificationsPage() {
             </div>
           </div>
         ))}
-        {items.length === 0 && <div className="p-8 text-center text-sm text-muted-foreground">{t.common.empty}</div>}
+        {items.length === 0 && <div className="p-8 text-center text-sm text-muted-foreground">{tr("No records found")}</div>}
       </Card>
     </div>
   );

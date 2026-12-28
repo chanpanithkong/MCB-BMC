@@ -1,50 +1,73 @@
-from typing import Any, Callable, Dict, Optional
+"""Who is asking, for which authority, with which rights. All of it is read from the database on every request, never
+from the token, the browser language or an office header (SRS 15.19, FR-122)."""
 import uuid
+from dataclasses import dataclass, field
+from datetime import date, datetime, timedelta
+from typing import Any, Callable, Dict, Optional
+from zoneinfo import ZoneInfo
+
 from fastapi import Depends, Request
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
+from app.core import tenancy
+from app.core.config import get_settings
 from app.core.database import get_db
-from app.core.exceptions import forbidden, unauthorized
+from app.core.exceptions import AppException, forbidden, unauthorized
+from app.core.rbac import LETTERS, role_allows
 from app.core.security import decode_token
-from app.models.auth import RefreshToken, Role, User
+from app.models.auth import Grant, Role, SystemSetting, Tenant, User, UserSession
+from app.models.base import as_utc, utc_now
 
 bearer_scheme = HTTPBearer(auto_error=False)
 
 
+@dataclass
 class CurrentUser:
-    def __init__(self, user: User, role_code: str, permissions: Dict[str, Dict[str, bool]], session_id: str = ""):
-        self.user = user
-        self.session_id = session_id
-        self.id: uuid.UUID = user.id
-        self.username: str = user.username
-        self.role_code: str = role_code
-        self.branch_id = user.branch_id
-        self.permissions = permissions
+    user: User
+    tenant: Tenant
+    zone: ZoneInfo
+    session: Optional[UserSession] = None
+    roles: Dict[str, Dict[str, str]] = field(default_factory=dict)       # role code -> module -> letters
+    titles: Dict[str, tuple[str, Optional[str]]] = field(default_factory=dict)
 
-    def has_permission(self, module: str, action: str) -> bool:
-        if self.role_code == "SUPER_ADMIN":
-            return True
-        mod_perms = self.permissions.get(module, {})
-        if mod_perms.get("can_manage"):
-            return True
-        flag_map = {
-            "view": "can_view",
-            "create": "can_create",
-            "update": "can_update",
-            "delete": "can_delete",
-            "approve": "can_approve",
-            "reject": "can_reject",
-            "process": "can_process",
-            "reverse": "can_reverse",
-            "cancel": "can_cancel",
-            "export": "can_export",
-            "manage": "can_manage",
-        }
-        key = flag_map.get(action.lower(), action)
-        return bool(mod_perms.get(key, False))
+    @property
+    def id(self) -> uuid.UUID:
+        return self.user.id
+
+    @property
+    def username(self) -> str:
+        return self.user.username
+
+    @property
+    def role_code(self) -> str:
+        return ",".join(sorted(self.roles)) or ("INSTALLATION_ADMIN" if self.user.is_installation_admin else "")
+
+    def today(self) -> date:
+        return utc_now().astimezone(self.zone).date()
+
+    def has_permission(self, module: str, action: str, resource: Optional[str] = None) -> bool:
+        letter = LETTERS.get(action, action)
+        return any(role_allows(code, letters, module, letter, resource) for code, letters in self.roles.items())
+
+    def only_auditor(self) -> bool:
+        return set(self.roles) == {"AUDITOR"}
+
+
+async def load_rights(db: AsyncSession, user: User) -> CurrentUser:
+    """Grants that are approved, belong to a running day of the authority and to an active role."""
+    tenant = await db.get(Tenant, user.tenant_id)
+    zone = ZoneInfo(await db.scalar(select(SystemSetting.timezone).where(SystemSetting.tenant_id == user.tenant_id)) or "Asia/Phnom_Penh")
+    me = CurrentUser(user=user, tenant=tenant, zone=zone)
+    rows = await db.execute(
+        select(Role).options(selectinload(Role.permissions)).join(Grant, Grant.role_id == Role.id)
+        .where(Grant.user_id == user.id, Grant.state == "ACTIVE", Grant.expires_on >= me.today()))
+    for role in rows.scalars().unique():
+        me.roles[role.code] = {p.module: p.letters for p in role.permissions if p.letters}
+        me.titles[role.code] = (role.title, role.title_km)
+    return me
 
 
 async def get_current_user(
@@ -53,79 +76,56 @@ async def get_current_user(
 ) -> CurrentUser:
     if credentials is None or not credentials.credentials:
         raise unauthorized("ERR_TOKEN_EXPIRED", "Missing Bearer access token")
-
     try:
-        payload = decode_token(credentials.credentials)
+        claims = decode_token(credentials.credentials)
+        user_id, tenant_id, session_id = uuid.UUID(claims["sub"]), uuid.UUID(claims["tid"]), uuid.UUID(claims["sid"])
+        assert claims.get("type") == "access"
     except Exception:
         raise unauthorized("ERR_TOKEN_EXPIRED", "Invalid or expired access token")
 
-    if payload.get("type") != "access" or not payload.get("sub"):
-        raise unauthorized("ERR_TOKEN_EXPIRED", "Invalid token type")
-
-    try:
-        user_id = uuid.UUID(payload["sub"])
-    except ValueError:
-        raise unauthorized("ERR_TOKEN_EXPIRED", "Malformed subject claim")
-
-    # Signing out, a new password or a closed account ends the session at once, not only when the token runs out
-    session_id = str(payload.get("sid") or "")
-    alive = await db.scalar(select(RefreshToken.id).where(RefreshToken.family_id == session_id, RefreshToken.revoked.is_(False)).limit(1))
-    if alive is None:
+    await tenancy.bind(db, "tenant", tenant_id, user_id)
+    # Signing out, a suspension or a new password ends the session at once, not only when the token runs out
+    now = utc_now()
+    session = (await db.execute(select(UserSession).where(UserSession.id == session_id, UserSession.user_id == user_id))).scalar_one_or_none()
+    if session is None or session_over(session, now):
         raise unauthorized("ERR_TOKEN_EXPIRED", "This session has ended")
-
-    stmt = (
-        select(User)
-        .options(selectinload(User.role).selectinload(Role.permissions))
-        .where(User.id == user_id)
-    )
-    res = await db.execute(stmt)
-    user = res.scalar_one_or_none()
-    if not user or not user.is_active:
+    user = (await db.execute(select(User).where(User.id == user_id))).scalar_one_or_none()
+    if user is None or not user.is_active:
         raise unauthorized("ERR_TOKEN_EXPIRED", "User account inactive or missing")
-
-    perms: Dict[str, Dict[str, bool]] = {}
-    for p in user.role.permissions:
-        perms[p.module] = {
-            "can_view": p.can_view,
-            "can_create": p.can_create,
-            "can_update": p.can_update,
-            "can_delete": p.can_delete,
-            "can_approve": p.can_approve,
-            "can_reject": p.can_reject,
-            "can_process": p.can_process,
-            "can_reverse": p.can_reverse,
-            "can_cancel": p.can_cancel,
-            "can_export": p.can_export,
-            "can_manage": p.can_manage,
-        }
-
-    return CurrentUser(user=user, role_code=user.role.code, permissions=perms, session_id=session_id)
+    if now - as_utc(session.last_seen_at) > timedelta(minutes=1):
+        session.last_seen_at = now
+        await db.commit()
+    me = await load_rights(db, user)
+    if me.tenant is None or me.tenant.state != "REGISTERED":
+        raise unauthorized("ERR_TOKEN_EXPIRED", "This authority is not open")
+    me.session = session
+    return me
 
 
-def require_permission(module: str, action: str) -> Callable[..., CurrentUser]:
+def session_over(session: UserSession, now: datetime) -> bool:
+    idle = timedelta(minutes=get_settings().SESSION_IDLE_MINUTES)
+    return session.state != "ACTIVE" or as_utc(session.valid_until) <= now or now - as_utc(session.last_seen_at) > idle
+
+
+def check_assurance(me: CurrentUser) -> None:
+    """FR-152: approvals and exports need the second factor in this very session."""
+    needed = get_settings().REQUIRE_MFA or (me.session is not None and me.session.identity_provider_id is not None)
+    if needed and (me.session is None or me.session.assurance < 2):
+        raise AppException(403, "STEP_UP_REQUIRED", "Confirm this step with your authenticator code first.",
+                           "សូមបញ្ជាក់ជំហាននេះដោយលេខកូដផ្ទៀងផ្ទាត់ជាមុនសិន។")
+
+
+def require_permission(module: str, action: str, resource: Optional[str] = None, assurance: bool = False) -> Callable[..., Any]:
     async def _checker(current_user: CurrentUser = Depends(get_current_user)) -> CurrentUser:
-        if not current_user.has_permission(module, action):
-            raise forbidden(f"Missing permission '{module}.{action}' for role {current_user.role_code}")
+        if not current_user.has_permission(module, action, resource):
+            raise forbidden()
+        if assurance or LETTERS.get(action, action) == "A":
+            check_assurance(current_user)
         return current_user
 
     return _checker
 
 
-def resolve_branch_id(request: Request, explicit_branch_id: Optional[uuid.UUID] = None) -> Optional[uuid.UUID]:
-    """Resolve optional branch scope from query parameter or X-Branch-Id header."""
-    if explicit_branch_id is not None:
-        return explicit_branch_id
-    raw = (request.headers.get("X-Branch-Id") or "").strip()
-    if not raw:
-        return None
-    try:
-        return uuid.UUID(raw)
-    except ValueError:
-        return None
-
-
 def get_client_ip(request: Request) -> str:
-    forwarded = request.headers.get("X-Forwarded-For")
-    if forwarded:
-        return forwarded.split(",")[0].strip()
-    return request.client.host if request.client else "127.0.0.1"
+    # Only nginx sets this header, always to the address it sees
+    return (request.headers.get("X-Forwarded-For") or "").split(",")[0].strip() or (request.client.host if request.client else "127.0.0.1")

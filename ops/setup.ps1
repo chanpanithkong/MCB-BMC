@@ -21,7 +21,7 @@ function Test-Ok([string]$what) { if ($LASTEXITCODE -ne 0) { Write-Host "Stopped
 
 if (Test-Path $envFile) { $lines = @([IO.File]::ReadAllLines($envFile)) } else { $lines = @('# Secrets of this installation. Keep a copy in a safe place, never in git.') }
 $made = @()
-foreach ($name in 'POSTGRES_PASSWORD', 'MINIO_ROOT_PASSWORD', 'JWT_SECRET_KEY', 'MESSAGING_SECRET_KEY') {
+foreach ($name in 'POSTGRES_PASSWORD', 'APP_DB_PASSWORD', 'MINIO_ROOT_PASSWORD', 'JWT_SECRET_KEY', 'DATA_ENCRYPTION_KEY', 'MESSAGING_SECRET_KEY') {
     $line = $lines | Where-Object { $_ -match "^$name=" } | Select-Object -Last 1
     $value = if ($line) { $line.Substring($name.Length + 1).Trim().Trim('"') } else { '' }
     if ($value -and $value -notmatch '^change_me') { continue }
@@ -33,14 +33,14 @@ foreach ($name in 'POSTGRES_PASSWORD', 'MINIO_ROOT_PASSWORD', 'JWT_SECRET_KEY', 
 if ($made) {
     # The database keeps its password inside, so it changes first. Without a running database the new one is set at its first start.
     if ($made -contains 'POSTGRES_PASSWORD' -or $made -contains 'JWT_SECRET_KEY') {
-        $env:POSTGRES_PASSWORD = 'not-used-here'; $env:MINIO_ROOT_PASSWORD = 'not-used-here'; $env:JWT_SECRET_KEY = 'not-used-here'
+        $env:POSTGRES_PASSWORD = 'not-used-here'; $env:MINIO_ROOT_PASSWORD = 'not-used-here'; $env:JWT_SECRET_KEY = 'not-used-here'; $env:APP_DB_PASSWORD = 'not-used-here'; $env:DATA_ENCRYPTION_KEY = 'not-used-here'
         $running = docker compose ps -q postgres
         $volume = docker volume ls -q --filter "name=^$(((docker compose config --format json | Out-String) | ConvertFrom-Json).volumes.pg_data.name)$"
         if ($volume -and -not $running) { Write-Host 'The database is stopped. Start it first: docker compose start postgres'; exit 1 }
         if ($running) {
             # Nobody stays signed in from before
             if ($made -contains 'JWT_SECRET_KEY') {
-                'update refresh_tokens set revoked = true where not revoked;' | docker compose exec -T postgres sh -c 'psql -q -v ON_ERROR_STOP=1 -U "$POSTGRES_USER" -d "$POSTGRES_DB"'
+                "update sessions set state = 'REVOKED' where state = 'ACTIVE';" | docker compose exec -T postgres sh -c 'psql -q -v ON_ERROR_STOP=1 -U "$POSTGRES_USER" -d "$POSTGRES_DB"'
                 Test-Ok 'the earlier sessions could not be ended. Nothing else was changed.'
             }
             if ($made -contains 'POSTGRES_PASSWORD') {
@@ -49,7 +49,7 @@ if ($made) {
                 Test-Ok 'the database password could not be changed.'
             }
         }
-        Remove-Item Env:POSTGRES_PASSWORD, Env:MINIO_ROOT_PASSWORD, Env:JWT_SECRET_KEY
+        Remove-Item Env:POSTGRES_PASSWORD, Env:MINIO_ROOT_PASSWORD, Env:JWT_SECRET_KEY, Env:APP_DB_PASSWORD, Env:DATA_ENCRYPTION_KEY
     }
     [IO.File]::WriteAllLines($envFile, [string[]]$lines, $utf8)
     Write-Host "New secrets saved in ${envFile}: $($made -join ', ')"
@@ -78,9 +78,13 @@ $addresses = @(Get-NetIPAddress -AddressFamily IPv4 | Where-Object {
 $computer = $env:COMPUTERNAME.ToLower()
 $certs = if ($env:CERT_FOLDER) { $env:CERT_FOLDER } else { Join-Path (Get-Location) 'nginx\certs' }
 [void](New-Item -ItemType Directory -Force $certs)
-docker compose --progress quiet run --rm -T --interactive=false --no-deps -v "${certs}:/certs" backend python -m app.make_certificate /certs $computer "$computer.local" @addresses
+docker compose --progress quiet run --rm -T --interactive=false --no-deps --user root -v "${certs}:/certs" backend python -m app.make_certificate /certs $computer "$computer.local" @addresses
 Test-Ok 'the certificate could not be made.'
 
+# Tables, row-level security and the password of the application, by the owner of the database
+docker compose --progress quiet up -d --wait postgres
+docker compose --progress quiet run --rm -T --interactive=false prepare
+Test-Ok 'the database could not be prepared.'
 docker compose --progress quiet up -d
 Test-Ok 'the system did not start. See: docker compose ps'
 docker compose --progress quiet restart nginx

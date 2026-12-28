@@ -31,6 +31,9 @@ $code = 1
 try {
     if ($Undo) { docker compose --progress quiet run --rm -T --interactive=false --no-deps restore undo } else { docker compose --progress quiet run --rm -T --no-deps restore restore $File }
     $code = $LASTEXITCODE
+    # The restored tables have no rights for the application yet
+    docker compose --progress quiet run --rm -T --interactive=false --no-deps prepare
+    if ($LASTEXITCODE -ne 0) { $code = $LASTEXITCODE }
 } finally {
     docker compose --progress quiet up -d --no-build --no-deps minio backend pg_backup
 }

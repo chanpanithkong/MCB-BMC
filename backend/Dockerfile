@@ -2,21 +2,17 @@ FROM python:3.11-slim
 
 WORKDIR /app
 
-RUN apt-get update && apt-get install -y --no-install-recommends \
-    build-essential \
-    libpq-dev \
-    libpango-1.0-0 \
-    libpangocairo-1.0-0 \
-    libgdk-pixbuf-2.0-0 \
-    libffi-dev \
-    fonts-noto-core \
-    && rm -rf /var/lib/apt/lists/*
+# mdbtools reads the old Access file; it cannot write one
+RUN apt-get update && apt-get install -y --no-install-recommends mdbtools && rm -rf /var/lib/apt/lists/*
 
 COPY requirements.txt .
-RUN pip install --no-cache-dir -r requirements.txt \
-    && pip install --no-cache-dir weasyprint || true
+RUN pip install --no-cache-dir -r requirements.txt
 
 COPY . .
+
+# The application does not run as root. New volumes take over the owner of these folders.
+RUN useradd --system --create-home --uid 10001 app && mkdir -p /app/uploads /erasures && chown -R app /app/uploads /erasures
+USER app
 
 EXPOSE 8000
 

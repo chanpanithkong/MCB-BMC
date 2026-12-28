@@ -1,45 +1,42 @@
 import asyncio
-from contextlib import asynccontextmanager
-from datetime import datetime, timezone
 import logging
 import uuid
+from contextlib import asynccontextmanager
+
 from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
+from sqlalchemy import text
 
-from app.api.v1 import auth, dashboard, messaging as messaging_router, notifications, settings as settings_router, users
-# __MODULE_ROUTER_IMPORTS__  (add: from app.api.v1 import customers, invoices, ...)
+import app.models  # noqa: F401  (registers every table on Base.metadata)
+import app.resources  # noqa: F401  (registers every resource)
+from app.api.v1 import auth, dashboard, extras, messaging as messaging_router, notifications, settings as settings_router
+# __MODULE_ROUTER_IMPORTS__  (most modules need none: a Resource in app/resources gives the endpoints)
 from app.core.config import get_settings
 from app.core.database import AsyncSessionLocal, Base, engine
 from app.core.exceptions import AppException
-from app.services.backups import check_backups
+from app.services import housekeeping as jobs
+from app.services.common import request_id
+from app.services.engine import RESOURCES, build_router, lookups
 from app.services.messaging import run_messaging
 from app.services.seed import seed_initial_data
 from app.services.storage_service import visitor_address
-import app.models  # noqa: F401  (registers every table on Base.metadata)
 
 settings = get_settings()
 logger = logging.getLogger("app.worker")
 
 
 async def _housekeeping_loop() -> None:
-    """Periodic background jobs (reminders, overdue checks, notification sweeps).
-
-    Put SRS 'System job' workflows here (e.g. WF "After-Service reminders"). Keep each job
-    idempotent and record a BackgroundJobRun row.
-    """
-    interval = max(30, int(settings.HOUSEKEEPING_INTERVAL_SECONDS))
     try:
         await asyncio.sleep(5)
         while True:
             try:
-                async with AsyncSessionLocal() as db:
-                    await check_backups(db, datetime.now(timezone.utc))
-                    # __HOUSEKEEPING_JOBS__
+                await jobs.housekeeping()
+                # __HOUSEKEEPING_JOBS__  (add them in services/housekeeping.py, one pass per authority)
             except Exception as exc:  # pragma: no cover
                 logger.warning("Background housekeeping iteration failed: %s", exc)
-            await asyncio.sleep(interval)
+            await asyncio.sleep(max(30, int(settings.HOUSEKEEPING_INTERVAL_SECONDS)))
     except asyncio.CancelledError:
         return
 
@@ -50,7 +47,7 @@ async def _messaging_loop() -> None:
         while True:
             await asyncio.sleep(max(5, settings.MESSAGING_INTERVAL_SECONDS))
             try:
-                await run_messaging(AsyncSessionLocal)
+                await run_messaging()
             except Exception as exc:  # pragma: no cover
                 logger.warning("Sending alerts failed: %s", type(exc).__name__)
     except asyncio.CancelledError:
@@ -59,11 +56,12 @@ async def _messaging_loop() -> None:
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    # Dev convenience: create tables on start-up. Production schema changes go through Alembic.
-    async with engine.begin() as conn:
-        await conn.run_sync(Base.metadata.create_all)
+    if not settings.TABLES_READY:       # in Docker app/prepare_db.py has made them before, as the owner
+        async with engine.begin() as conn:
+            await conn.run_sync(Base.metadata.create_all)
     async with AsyncSessionLocal() as db:
         await seed_initial_data(db)
+    await jobs.before_opening()
 
     workers: list[asyncio.Task] = []
     if settings.ENABLE_BACKGROUND_WORKER and settings.ENVIRONMENT != "test":
@@ -76,59 +74,39 @@ async def lifespan(app: FastAPI):
         await asyncio.gather(*workers, return_exceptions=True)
 
 
-app = FastAPI(
-    title=settings.APP_NAME,
-    version=settings.APP_VERSION,
-    openapi_url=f"{settings.API_V1_PREFIX}/openapi.json",
-    docs_url="/docs",
-    lifespan=lifespan,
-)
+app = FastAPI(title=settings.APP_NAME, version=settings.APP_VERSION, openapi_url=f"{settings.API_V1_PREFIX}/openapi.json", docs_url="/docs", lifespan=lifespan)
+
+app.add_middleware(CORSMiddleware, allow_origins=settings.CORS_ORIGINS, allow_credentials=True, allow_methods=["*"], allow_headers=["*"])
+
 
 @app.middleware("http")
-async def remember_visitor_address(request: Request, call_next):
+async def remember_request(request: Request, call_next):
     # Only nginx sets this header; without it (local development) stored files come from the API
     scheme = request.headers.get("X-Forwarded-Proto")
     if scheme in ("http", "https"):
         visitor_address.set(f"{scheme}://{request.headers.get('host', '')}")
-    return await call_next(request)
-
-
-app.add_middleware(
-    CORSMiddleware,
-    allow_origins=settings.CORS_ORIGINS,
-    allow_credentials=True,
-    allow_methods=["*"],
-    allow_headers=["*"],
-)
-
-
-@app.middleware("http")
-async def add_request_id_header(request: Request, call_next):
-    req_id = request.headers.get("X-Request-ID") or str(uuid.uuid4())
+    try:
+        ref = str(uuid.UUID(request.headers.get("X-Request-ID", "")))
+    except ValueError:
+        ref = str(uuid.uuid4())
+    request_id.set(ref)       # the same number is in the answer, in the events and in the error text
     response = await call_next(request)
-    response.headers["X-Request-ID"] = req_id
+    response.headers["X-Request-ID"] = ref
+    if request.url.path.startswith(settings.API_V1_PREFIX):
+        response.headers.setdefault("Cache-Control", "no-store")
     return response
 
 
 @app.exception_handler(AppException)
 async def app_exception_handler(request: Request, exc: AppException):
-    return JSONResponse(status_code=exc.status_code, content=exc.detail)
+    return JSONResponse(status_code=exc.status_code, content={**exc.detail, "request_id": request_id.get()})
 
 
 @app.exception_handler(RequestValidationError)
 async def validation_exception_handler(request: Request, exc: RequestValidationError):
-    errs = [
-        {
-            "field": ".".join(str(x) for x in e.get("loc", [])),
-            "message_en": e.get("msg", "Invalid input"),
-            "message_km": "ទិន្នន័យបញ្ចូលមិនត្រឹមត្រូវ",
-        }
-        for e in exc.errors()
-    ]
-    return JSONResponse(
-        status_code=422,
-        content={"success": False, "error": {"code": "ERR_VALIDATION_FAILED", "message": "Input validation failed", "details": errs}},
-    )
+    # What was typed is not repeated: it could be a password or an identity number
+    errs = [{"field": ".".join(str(x) for x in e.get("loc", []) if x not in ("body", "query", "parameters")), "message_en": e.get("msg", "Invalid input"), "message_km": "ទិន្នន័យបញ្ចូលមិនត្រឹមត្រូវ"} for e in exc.errors()]
+    return JSONResponse(status_code=422, content={"success": False, "error": {"code": "ERR_VALIDATION_FAILED", "message": "Input validation failed", "message_km": "ទិន្នន័យបញ្ចូលមិនត្រឹមត្រូវ", "details": errs}, "request_id": request_id.get()})
 
 
 @app.get("/health/live")
@@ -138,17 +116,25 @@ async def health_live():
 
 @app.get("/health/ready")
 async def health_ready():
+    try:
+        async with engine.connect() as conn:
+            await conn.execute(text("select 1"))
+    except Exception:
+        return JSONResponse(status_code=503, content={"status": "database not reachable"})
     return {"status": "ready", "version": settings.APP_VERSION}
 
 
 api_routers = [
     auth.router,
-    users.router,
+    auth.session_paths,
+    extras.router,        # before the resources: /policy-versions/resolve is no id
     dashboard.router,
     notifications.router,
     settings_router.router,
     messaging_router.router,
+    lookups,
     # __MODULE_ROUTERS__
+    *[build_router(r) for r in RESOURCES.values()],
 ]
 for r in api_routers:
     app.include_router(r, prefix=settings.API_V1_PREFIX)

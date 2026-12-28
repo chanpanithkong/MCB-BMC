@@ -3,28 +3,36 @@
     docker compose exec backend python -m app.set_password admin
 """
 import asyncio
-from getpass import getpass
 import sys
+from datetime import date, timedelta
+from getpass import getpass
 
 from sqlalchemy import select
 
+import app.models  # noqa: F401
+from app.core import tenancy
 from app.core.database import AsyncSessionLocal
 from app.core.exceptions import AppException, not_found
-import app.models  # noqa: F401
-from app.models.auth import User
+from app.models.auth import Grant, User
 from app.services.accounts import end_sessions, set_password
 from app.services.common import record_audit_log
 
 
 async def change(db, username: str, password: str) -> None:
-    user = (await db.execute(select(User).where(User.username == username))).scalar_one_or_none()
+    """The account works again. The authenticator is connected anew at the next sign-in."""
+    await tenancy.bind(db, "installation")
+    user = (await db.execute(select(User).where(User.username == username.lower()))).scalar_one_or_none()
     if user is None:
         raise not_found(f"Account '{username}'")
+    await tenancy.bind(db, "installation", user.tenant_id)
     set_password(user, password, temporary=False)
-    user.is_active = True
+    user.is_active, user.state, user.failed_logins, user.locked_until = True, "ACTIVE", 0, None
+    user.mfa_enabled, user.mfa_secret = False, None
+    if user.is_installation_admin:       # the way back in when every grant has run out
+        for grant in (await db.execute(select(Grant).where(Grant.user_id == user.id, Grant.authority_wide.is_(True)))).scalars():
+            grant.state, grant.expires_on = "ACTIVE", max(grant.expires_on, date.today() + timedelta(days=365))
     await end_sessions(db, user.id)
-    await record_audit_log(db, user_id=None, role_code=None, client_ip=None, endpoint="server console", action="PASSWORD_RESET",
-                           entity_type="User", entity_id=str(user.id), new_values={"username": username})
+    await record_audit_log(db, user_id=None, role_code=None, client_ip=None, endpoint="server console", action="PASSWORD_RESET", entity_type="users", entity_id=str(user.id), actor_ref="server console")
     await db.commit()
 
 
@@ -41,7 +49,7 @@ async def main() -> int:
     except AppException as err:
         print(f"{err.message} Nothing was changed.")
         return 1
-    print(f"Done. Sign in as '{username}' with the new password.")
+    print(f"Done. Sign in as '{username}' with the new password and connect an authenticator app.")
     return 0
 
 

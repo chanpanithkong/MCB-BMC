@@ -1,49 +1,68 @@
+"""Start page: what waits for this person. Every card belongs to a right, so nobody sees figures of other modules."""
+from datetime import timedelta
+
 from fastapi import APIRouter, Depends
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.database import get_db
 from app.core.deps import CurrentUser, require_permission
-from app.models.auth import AuditLog, User
+from app.models.auth import Grant, User
+from app.models.base import as_utc, utc_now
+from app.models.geography import Commune, District, GeoChange, Province, Village
+from app.models.jurisdiction import CasePolicy, PolicyVersion
+from app.models.languages import NameForm, TemplateReview
+from app.models.migration import MigrationException, Reconciliation
+from app.models.operations import IncidentRecord, RecoveryRun
+from app.models.oversight import AccessReview, Disposal, Event, Hold
+from app.models.privacy import Disclosure, ErasureJob, PrivacyCase
 from app.schemas.common import ok
-from app.services.common import get_system_settings
 from app.services.periods import Period, period_report
 
 router = APIRouter(prefix="/dashboard", tags=["Dashboard"])
 
 
 @router.get("/summary")
-async def dashboard_summary(
-    period: Period = "30d",
-    current_user: CurrentUser = Depends(require_permission("dashboard", "view")),
-    db: AsyncSession = Depends(get_db),
-):
-    """Role-scoped KPI cards. Replace/extend `kpis` with the SRS Dashboard module KPIs (M01).
-
-    `performance` is the area chart. The template counts recorded activity; replace `stamp` and `measures` with the main
-    figure of the SRS, e.g. stamp=Invoice.issued_at, measures={"revenue": ..., "cost": ...}. Leave out cost and margin
-    for roles that may not see them (SRS 16.4).
-    """
-    performance = await period_report(
-        db,
-        period=period,
-        timezone_name=(await get_system_settings(db)).timezone,
-        stamp=AuditLog.created_at,
-        measures={"actions": func.count(AuditLog.id)},
-    )
-    users_active = (await db.execute(select(func.count(User.id)).where(User.is_active == True))).scalar() or 0  # noqa: E712
-    recent = (await db.execute(select(AuditLog).order_by(AuditLog.created_at.desc()).limit(10))).scalars().all()
-    kpis = [
-        {"key": "active_users", "label": "Active Users", "value": int(users_active), "format": "number"},
+async def dashboard_summary(period: Period = "30d", me: CurrentUser = Depends(require_permission("dashboard", "view")), db: AsyncSession = Depends(get_db)):
+    today, now = me.today(), utc_now()
+    cards = [      # right, label, page, table, condition
+        ("iam", "Staff waiting for activation", "/users?state=ENROLLED", User, User.state == "ENROLLED"),
+        ("iam", "Staff who have not enrolled", "/users?state=PENDING", User, User.state == "PENDING"),
+        ("iam", "Grants that wait for a second administrator", "/grants?state=WAITING", Grant, Grant.state == "WAITING"),
+        ("iam", "Grants ending within 30 days", "/grants", Grant, (Grant.state == "ACTIVE") & Grant.expires_on.between(today, today + timedelta(days=30))),
+        ("geo", "Places not confirmed yet", "/villages?state=DRAFT", Village, Village.state == "DRAFT"),
+        ("geo", "Name changes to apply", "/geo-changes?state=DRAFT", GeoChange, GeoChange.state == "DRAFT"),
+        ("jur", "Policies to ratify", "/policy-versions?state=DRAFT", PolicyVersion, PolicyVersion.state == "DRAFT"),
+        ("jur", "Cases that need a policy review", "/case-policies?state=REVIEW_REQUIRED", CasePolicy, CasePolicy.state == "REVIEW_REQUIRED"),
+        ("loc", "Names to verify", "/name-forms?state=DRAFT", NameForm, NameForm.state == "DRAFT"),
+        ("loc", "Proofs to sign", "/template-reviews?state=RENDERED", TemplateReview, TemplateReview.state == "RENDERED"),
+        ("mig", "Rows held back in the migration", "/exceptions?state=DRAFT", MigrationException, MigrationException.state == "DRAFT"),
+        ("mig", "Tables to sign off", "/reconciliations?state=DRAFT", Reconciliation, Reconciliation.state == "DRAFT"),
+        ("aud", "Access reviews to complete", "/access-reviews?state=DRAFT", AccessReview, AccessReview.state == "DRAFT"),
+        ("aud", "Holds in force", "/holds?state=PLACED", Hold, Hold.state == "PLACED"),
+        ("aud", "Removals to confirm", "/disposals?state=SCHEDULED", Disposal, Disposal.state == "SCHEDULED"),
+        ("gov", "Privacy cases still open", "/privacy-cases", PrivacyCase, PrivacyCase.state.not_in(["DELIVERED", "CLOSED"])),
+        ("gov", "Privacy cases past their deadline", "/privacy-cases", PrivacyCase, PrivacyCase.state.not_in(["DELIVERED", "CLOSED"]) & (PrivacyCase.deadline_at < now)),
+        ("gov", "Disclosures to release", "/disclosures?state=DRAFT", Disclosure, Disclosure.state == "DRAFT"),
+        ("gov", "Erasures to execute", "/erasure-jobs", ErasureJob, ErasureJob.state.in_(["DRAFT", "PARTIAL"])),
+        ("ops", "Open incidents", "/incident-records", IncidentRecord, IncidentRecord.state != "CLOSED"),
+        ("ops", "Recoveries not reconciled", "/recovery-runs", RecoveryRun, RecoveryRun.state != "RECONCILED"),
         # __DASHBOARD_KPIS__
     ]
-    return ok(
-        {
-            "kpis": kpis,
-            "performance": performance,
-            "recent_activity": [
-                {"action": a.action, "entity_type": a.entity_type, "entity_id": a.entity_id, "created_at": a.created_at.isoformat()}
-                for a in recent
-            ],
-        }
-    )
+    kpis = []
+    for module, label, href, model, condition in cards:
+        # The auditor reads every module; the start page shows what belongs to the own work
+        if me.has_permission(module, "C") or me.has_permission(module, "M") or me.has_permission(module, "A"):
+            kpis.append({"key": label, "label": label, "value": int(await db.scalar(select(func.count(model.id)).where(condition)) or 0), "format": "number", "href": href})
+    if me.has_permission("geo", "V"):
+        places = [int(await db.scalar(select(func.count(m.id))) or 0) for m in (Province, District, Commune, Village)]
+    else:
+        places = None
+    everything = me.has_permission("aud", "V")
+    where = [] if everything else [Event.actor_ref == me.username]
+    recent = (await db.execute(select(Event).where(*where).order_by(Event.seq_no.desc()).limit(10))).scalars()
+    return ok({
+        "kpis": kpis, "places": places, "scope": "authority" if everything else "own",
+        "performance": await period_report(db, period=period, timezone_name=str(me.zone), stamp=Event.occurred_at, measures={"actions": func.count(Event.id)}, where=where),
+        "recent_activity": [{"action": e.event_type, "actor": e.actor_ref, "entity_id": e.object_ref, "created_at": as_utc(e.occurred_at).isoformat()} for e in recent],
+    })

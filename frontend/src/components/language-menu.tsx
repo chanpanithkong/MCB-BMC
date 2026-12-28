@@ -4,15 +4,14 @@ import React, { useCallback, useRef, useState } from "react";
 import { Check, ChevronDown, Languages } from "lucide-react";
 import { useAuth } from "@/components/auth-provider";
 import { useDismissPopover } from "@/components/ui";
-import { LANGUAGES } from "@/lib/i18n";
 
 /** Dropdown to choose the language of the screens. Every language names itself, so anyone can find their own. */
 export function LanguageMenu({ className = "", align = "right" }: { className?: string; align?: "left" | "right" }) {
-  const { lang, setLang, tr } = useAuth();
+  const { lang, languages, setLang, tr } = useAuth();
   const [open, setOpen] = useState(false);
   const trigger = useRef<HTMLButtonElement | null>(null);
   const box = useDismissPopover(open, useCallback(() => setOpen(false), []));
-  const current = LANGUAGES.find((l) => l.code === lang) || LANGUAGES[0];
+  const current = languages.find((l) => l.code === lang) || languages[0];
 
   const onKeyDown = (e: React.KeyboardEvent) => {
     if (e.key !== "ArrowDown" && e.key !== "ArrowUp") return;
@@ -41,7 +40,7 @@ export function LanguageMenu({ className = "", align = "right" }: { className?: 
       </button>
       {open ? (
         <div role="menu" aria-label={tr("Language")} className={`absolute z-50 mt-2 w-44 ${align === "right" ? "right-0" : "left-0"} space-y-0.5 rounded-xl border border-border bg-popover p-1.5 text-popover-foreground shadow-xl`}>
-          {LANGUAGES.map((l) => (
+          {languages.map((l) => (
             <button
               key={l.code}
               type="button"

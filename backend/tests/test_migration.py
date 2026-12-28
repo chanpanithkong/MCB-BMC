@@ -1,0 +1,98 @@
+"""M11 Access migration (AC-101 to AC-110), with synthetic rows in the shape of the real file."""
+import json
+import uuid
+
+import pytest
+from sqlalchemy import func, select
+
+from app.core.config import get_settings
+from app.models.auth import User
+from app.models.licensing import Application, Customer, Letter
+from app.models.migration import Crosswalk, SourceRow
+from tests.conftest import unique
+
+pytestmark = pytest.mark.asyncio
+
+
+def access_file(tag: str) -> bytes:
+    """114 letters with status 0; two of them name a customer who is not there. Customer 4 and commune 4 share their key."""
+    return json.dumps({
+        "tbprovinces": [{"branchcode": f"0{tag}", "province": "Province", "provincekh": "ខេត្ត"}],
+        "tbdistricts": [{"did": f"D{tag}", "district": "District", "districtkh": "ស្រុក", "branchcode": f"0{tag}"}],
+        "tbcommunes": [{"cid": "4", "commune": f"Commune {tag}", "communekh": "ឃុំ", "did": f"D{tag}"}],
+        "tbvillages": [{"vid": f"V{tag}", "village": "Village", "villagekh": "ភូមិ", "cid": "4"}],
+        "tboperationyear": [{"id": 1, "operationyear": "2019"}],
+        "tbusers": [{"uid": 1, "username": f"old{tag.lower()}", "password": "plain-secret", "firstname": "Old", "lastname": "User", "division": "Licensing", "position": "Clerk"}],
+        "tbcustomers": [{"cid": n, "lastnameen": f"F{n}", "firstnameen": "G", "nid": f"01000{n}", "Ethnicity": "x-secret", "dob": "1990-06-15"} for n in range(1, 11)],
+        "tbletters": [{"lid": n, "cid": 999 if n > 112 else n % 10 + 1, "letterno": n, "status": 0, "licenceyear": "2019", "companyname": f"Shop {n}", "storenoen": "007", "dateen": "2019-02-01"} for n in range(1, 115)],
+    }, ensure_ascii=False).encode()
+
+
+async def upload(lead, data, name="old.json", status=200):
+    return await lead.call("POST", "/batches/upload", status, files={"file": (name, data)}, data={"captured_at": "2026-12-28T08:00:00+07:00"})
+
+
+async def test_the_whole_way_of_one_file(people, own_db):
+    lead = await people("migration")
+    data = access_file(unique("")[:6])
+    applications = await own_db.scalar(select(func.count(Application.id)))
+    customers = await own_db.scalar(select(func.count(Customer.id)))
+    batch = await upload(lead, data)
+    again = await upload(lead, data, "copy.json")
+    assert again["id"] == batch["id"] and again["existing"] and not batch["existing"]                      # AC-101
+    await lead.act("batches", batch, "stage")
+    rows = (await own_db.execute(select(SourceRow).where(SourceRow.batch_id == uuid.UUID(batch["id"])))).scalars().all()
+    assert len(rows) == 130 and "Shop" not in str([r.payload_encrypted for r in rows])
+    done = (await lead.act("batches", batch, "classify-rows"))["outcome"]
+    assert done["classes"]["ZERO_STATUS"] == 114 and done["inferred_approvals"] == 0 and done["held"] == 2  # AC-103
+    held = await lead.get("/exceptions?q=999 is not in tbcustomers&page_size=100")
+    assert len([h for h in held if h["state"] == "DRAFT"]) >= 2                                              # AC-107
+    out = (await lead.act("batches", batch, "load"))["outcome"]
+    assert out == {"loaded": 128, "held": 0}
+    recs = {r["table_name"]: r for r in await lead.get(f"/reconciliations?batch_id={batch['id']}&page_size=20")}
+    signed = await lead.act("reconciliations", recs["tbletters"], "signoff")
+    assert (signed["staged_count"], signed["loaded_count"], signed["held_count"], signed["state"]) == (114, 112, 2, "SIGNED")  # AC-109
+    # AC-105: customer 4 and commune 4 lead to two different records
+    own_db.expunge_all()
+    walks = {t: w for t, w in (await own_db.execute(select(SourceRow.table_name, Crosswalk).join(Crosswalk, Crosswalk.source_row_id == SourceRow.id).where(SourceRow.batch_id == rows[0].batch_id, SourceRow.source_key == "4"))).all()}
+    assert walks["tbcustomers"].target_table == "customers" and walks["tbcommunes"].target_table == "communes" and walks["tbcustomers"].target_id != walks["tbcommunes"].target_id
+    # Nobody is invented, nothing is approved, no old account works
+    assert await own_db.scalar(select(func.count(Customer.id))) == customers + 10 and await own_db.scalar(select(func.count(Application.id))) == applications
+    letters = (await own_db.execute(select(Letter).where(Letter.state == "LEGACY"))).scalars().all()
+    assert len(letters) == 112 and all(x.source_status == "0" and x.issued_at is None for x in letters)
+    user = (await own_db.execute(select(User).where(User.username.like("old%")))).scalar_one()
+    assert not user.is_active and user.state == "PENDING" and user.password_hash == ""
+    # The secrets of the old file are nowhere
+    from app.services.access_import import payload
+    text = str([payload(r) for r in (await own_db.execute(select(SourceRow).where(SourceRow.batch_id == rows[0].batch_id))).scalars()])
+    assert "plain-secret" not in text and "x-secret" not in text
+    # A held letter gets its parent and can be loaded
+    customer = next(r for r in rows if r.table_name == "tbcustomers" and r.source_key == "5")
+    mine = {str(r.id) for r in rows}
+    one = next(h for h in held if h["source_row_id"] in mine)
+    fixed = await lead.act("exceptions", one, "resolve", decision="LINK_PARENT", resolution="Typing error in the old file", linked_row_id=str(customer.id))
+    assert fixed["outcome"]["row_state"] == "CLASSIFIED"
+    walk = await lead.create("crosswalks", source_row_id=one["source_row_id"])
+    assert (await lead.act("crosswalks", walk, "bind"))["outcome"]["namespace"] == "tbletters"
+
+
+async def test_the_window_and_the_file_are_checked(people, monkeypatch):
+    lead = await people("migration")
+    assert (await upload(lead, b"abc", "old.exe", 422))["code"] == "ERR_VALIDATION_FAILED"
+    batch = await upload(lead, b"{not json")
+    assert (await lead.act("batches", batch, "stage", 422))["code"] == "UNREADABLE_FILE"
+    monkeypatch.setattr(get_settings(), "ACCESS_IMPORT_ENABLED", False)
+    assert (await upload(lead, b"{}", "x.json", 403))["code"] == "IMPORT_DISABLED"
+    await upload(await people("registrar"), b"{}", "x.json", 403)
+
+
+async def test_every_report_in_every_format(people):
+    keepers = {"RPT-01": "administrator", "RPT-02": "registrar", "RPT-14": "migration", "RPT-15": "auditor", "RPT-16": "policy", "RPT-17": "language", "RPT-18": "privacy", "RPT-19": "operations"}
+    for code, name in keepers.items():
+        who = await people(name)
+        report = await who.get(f"/reports/{code}?date_from=2026-01-01")
+        assert report["rows"] and all(len(r) == len(report["columns"]) for r in report["rows"]), code
+        for kind, start in (("csv", b"\xef\xbb\xbf"), ("xlsx", b"PK"), ("pdf", b"%PDF")):
+            file = await who.get(f"/reports/{code}?format={kind}&date_from=2026-01-01")
+            assert file.content.startswith(start), (code, kind)
+    await (await people("intake")).get("/reports/RPT-15", 403)

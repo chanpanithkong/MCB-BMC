@@ -16,7 +16,7 @@ router = APIRouter(prefix="/notifications", tags=["Notifications"])
 def _mine(current_user: CurrentUser):
     return or_(
         Notification.user_id == current_user.id,
-        and_(Notification.user_id.is_(None), or_(Notification.role_code.is_(None), Notification.role_code == current_user.role_code)),
+        and_(Notification.user_id.is_(None), or_(Notification.role_code.is_(None), Notification.role_code.in_(list(current_user.roles)))),
     )
 
 

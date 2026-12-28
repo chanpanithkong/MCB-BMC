@@ -6,7 +6,7 @@ services:
     restart: unless-stopped
     environment:
       POSTGRES_DB: ${POSTGRES_DB:-mbl_prod}
-      POSTGRES_USER: ${POSTGRES_USER:-mbl_app}
+      POSTGRES_USER: ${POSTGRES_USER:-mbl_owner}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Run ops/setup.ps1 first}
       TZ: Asia/Phnom_Penh
     ports:
@@ -14,7 +14,7 @@ services:
     volumes:
       - pg_data:/var/lib/postgresql/data
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-mbl_app} -d ${POSTGRES_DB:-mbl_prod}"]
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-mbl_owner} -d ${POSTGRES_DB:-mbl_prod}"]
       interval: 10s
       timeout: 5s
       retries: 5
@@ -30,13 +30,37 @@ services:
     volumes:
       - minio_data:/bitnami/minio/data
 
+  # Runs once at every start, as the owner of the database: tables, row-level security and the role of the application.
+  # Only this short-lived container knows the password of the owner; the application itself never gets it.
+  prepare:
+    image: ${COMPOSE_PROJECT_NAME}-backend
+    build: ./backend
+    command: python -m app.prepare_db
+    environment:
+      OWNER_DATABASE_URL: postgresql+asyncpg://${POSTGRES_USER:-mbl_owner}:${POSTGRES_PASSWORD:?Run ops/setup.ps1 first}@postgres:5432/${POSTGRES_DB:-mbl_prod}
+      DATABASE_URL: &app_db postgresql+asyncpg://mbl_service:${APP_DB_PASSWORD:?Run ops/setup.ps1 first}@postgres:5432/${POSTGRES_DB:-mbl_prod}
+      JWT_SECRET_KEY: ${JWT_SECRET_KEY:?Run ops/setup.ps1 first}
+    depends_on:
+      postgres:
+        condition: service_healthy
+
   backend:
+    image: ${COMPOSE_PROJECT_NAME}-backend
     build: ./backend
     restart: unless-stopped
     command: gunicorn app.main:app -k uvicorn.workers.UvicornWorker -w 1 -b 0.0.0.0:8000
     environment:
-      DATABASE_URL: postgresql+asyncpg://${POSTGRES_USER:-mbl_app}:${POSTGRES_PASSWORD:?Run ops/setup.ps1 first}@postgres:5432/${POSTGRES_DB:-mbl_prod}
+      DATABASE_URL: *app_db
+      ENVIRONMENT: production
+      TABLES_READY: "true"
       JWT_SECRET_KEY: ${JWT_SECRET_KEY:?Run ops/setup.ps1 first}
+      JWT_PREVIOUS_SECRET_KEY: ${JWT_PREVIOUS_SECRET_KEY:-}
+      DATA_ENCRYPTION_KEY: ${DATA_ENCRYPTION_KEY:?Run ops/setup.ps1 first}
+      REQUIRE_MFA: ${REQUIRE_MFA:-true}
+      ACCESS_IMPORT_ENABLED: ${ACCESS_IMPORT_ENABLED:-false}
+      SERVICE_REGION: ${SERVICE_REGION:-}
+      DATA_REGIONS: ${DATA_REGIONS:-}
+      ERASURE_LEDGER_DIR: /erasures
       MINIO_ENDPOINT: minio:9000
       ALLOW_DEMO_LOGINS: ${ALLOW_DEMO_LOGINS:-false}
       BACKUP_DIR: /backups
@@ -50,9 +74,18 @@ services:
     volumes:
       - pg_backups:/backups:ro
       - uploads:/app/uploads
+      - erasures:/erasures
     depends_on:
       postgres:
         condition: service_healthy
+      prepare:
+        condition: service_completed_successfully
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health/ready', timeout=4)"]
+      interval: 15s
+      timeout: 5s
+      retries: 4
+      start_period: 60s
 
   # A backup every few minutes, a second copy in a normal folder, and a practice restore every day
   pg_backup:
@@ -62,7 +95,7 @@ services:
     environment: &backup_env
       PGHOST: postgres
       PGDATABASE: ${POSTGRES_DB:-mbl_prod}
-      PGUSER: ${POSTGRES_USER:-mbl_app}
+      PGUSER: ${POSTGRES_USER:-mbl_owner}
       PGPASSWORD: ${POSTGRES_PASSWORD:?Run ops/setup.ps1 first}
       BUCKET: mbl-uploads
       BACKUP_EVERY_MINUTES: ${BACKUP_EVERY_MINUTES:-10}
@@ -134,3 +167,5 @@ volumes:
   minio_data:
   pg_backups:
   uploads:
+  # What was erased on request, kept apart from the backups: a restore repeats these erasures
+  erasures:

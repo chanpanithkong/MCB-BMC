@@ -3,11 +3,11 @@ from datetime import datetime, timedelta, timezone
 import pytest
 from sqlalchemy import func
 
-from app.core.database import AsyncSessionLocal
+from app.core import tenancy
 from app.models.auth import AuditLog
 from app.services.common import in_parts
 from app.services.periods import period_report
-from tests.conftest import login_as
+from tests.conftest import home_id, login_as
 
 NOW = datetime(2030, 3, 15, 5, 30, tzinfo=timezone.utc)  # 12:30 in Phnom Penh
 KIND = "PeriodTest"
@@ -20,7 +20,7 @@ async def _report(db, period):
 
 @pytest.mark.asyncio
 async def test_period_report():
-    async with AsyncSessionLocal() as db:
+    async with tenancy.tenant_session(await home_id()) as db:
         def add(at):
             db.add(AuditLog(action="X", entity_type=KIND, created_at=at))
         add(NOW - timedelta(hours=3)); add(NOW - timedelta(hours=1)); add(NOW - timedelta(hours=1))

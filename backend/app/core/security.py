@@ -1,5 +1,4 @@
 from datetime import datetime, timedelta, timezone
-from decimal import Decimal, ROUND_HALF_UP
 import base64
 import hashlib
 import hmac
@@ -10,6 +9,9 @@ from typing import Any, Dict, Optional
 import urllib.parse
 import uuid
 import jwt
+from cryptography.fernet import Fernet
+from cryptography.hazmat.primitives import serialization
+from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 from argon2 import PasswordHasher
 from argon2.exceptions import VerifyMismatchError
 
@@ -17,8 +19,8 @@ from app.core.config import get_settings
 
 settings = get_settings()
 
-# SEC-001: Argon2id (memory_cost=65536 KiB, time_cost=3, parallelism=4)
-_ph = PasswordHasher(time_cost=3, memory_cost=65536, parallelism=4)
+# SEC-001: Argon2id (memory_cost=65536 KiB, time_cost=3, parallelism=1)
+_ph = PasswordHasher(time_cost=3, memory_cost=65536, parallelism=1)
 
 
 def hash_password(password: str) -> str:
@@ -49,49 +51,54 @@ def validate_password_strength(password: str) -> Optional[str]:
     return None
 
 
-def create_access_token(
-    subject: str,
-    role_code: str,
-    permissions: Dict[str, Any],
-    branch_id: Optional[str] = None,
-    session_id: Optional[str] = None,
-    expires_delta: Optional[timedelta] = None,
-) -> str:
-    now = datetime.now(timezone.utc)
-    expire = now + (expires_delta or timedelta(minutes=settings.ACCESS_TOKEN_EXPIRE_MINUTES))
-    payload = {
-        "sub": subject,
-        "role": role_code,
-        "permissions": permissions,
-        "branch_id": branch_id,
-        "sid": session_id,
-        "type": "access",
-        "jti": str(uuid.uuid4()),
-        "iat": int(now.timestamp()),
-        "exp": int(expire.timestamp()),
-    }
-    return jwt.encode(payload, settings.JWT_SECRET_KEY, algorithm=settings.JWT_ALGORITHM)
+# ─── Tokens: EdDSA with a key id (SEC-02) ──────────────────────────────────
+def _signing_key(secret: str) -> tuple[str, Ed25519PrivateKey]:
+    key = Ed25519PrivateKey.from_private_bytes(hashlib.sha256(f"token-signing:{secret}".encode()).digest())
+    public = key.public_key().public_bytes(serialization.Encoding.Raw, serialization.PublicFormat.Raw)
+    return hashlib.sha256(public).hexdigest()[:16], key
 
 
-def create_refresh_token(subject: str, family_id: Optional[str] = None) -> tuple[str, str, datetime]:
+_KEYS = dict(_signing_key(s) for s in (settings.JWT_SECRET_KEY, settings.JWT_PREVIOUS_SECRET_KEY) if s)
+_CURRENT_KID = _signing_key(settings.JWT_SECRET_KEY)[0]
+
+
+def sign_token(claims: Dict[str, Any], lifetime: timedelta) -> str:
     now = datetime.now(timezone.utc)
-    expire = now + timedelta(days=settings.REFRESH_TOKEN_EXPIRE_DAYS)
-    jti = str(uuid.uuid4())
-    fam = family_id or str(uuid.uuid4())
-    payload = {
-        "sub": subject,
-        "type": "refresh",
-        "jti": jti,
-        "family": fam,
-        "iat": int(now.timestamp()),
-        "exp": int(expire.timestamp()),
-    }
-    token = jwt.encode(payload, settings.JWT_SECRET_KEY, algorithm=settings.JWT_ALGORITHM)
-    return token, jti, expire
+    payload = {**claims, "jti": claims.get("jti") or str(uuid.uuid4()), "iat": int(now.timestamp()), "exp": int((now + lifetime).timestamp())}
+    return jwt.encode(payload, _KEYS[_CURRENT_KID], algorithm="EdDSA", headers={"kid": _CURRENT_KID})
 
 
 def decode_token(token: str) -> Dict[str, Any]:
-    return jwt.decode(token, settings.JWT_SECRET_KEY, algorithms=[settings.JWT_ALGORITHM])
+    key = _KEYS.get(str(jwt.get_unverified_header(token).get("kid")))
+    if key is None:
+        raise jwt.InvalidTokenError("Unknown signing key")
+    return jwt.decode(token, key.public_key(), algorithms=["EdDSA"])
+
+
+def create_access_token(user_id: str, tenant_id: str, session_id: str) -> str:
+    """Only who and which session. Rights and authority are read from the database on every request."""
+    return sign_token({"sub": user_id, "tid": tenant_id, "sid": session_id, "type": "access"}, timedelta(minutes=settings.ACCESS_TOKEN_EXPIRE_MINUTES))
+
+
+def digest(value: str) -> str:
+    return hashlib.sha256(value.encode()).hexdigest()
+
+
+def new_opaque_token() -> str:
+    """Refresh tokens and download links are random text; the database keeps only their digest."""
+    return secrets.token_urlsafe(32)
+
+
+def data_cipher() -> Fernet:
+    source = settings.DATA_ENCRYPTION_KEY or settings.JWT_SECRET_KEY
+    return Fernet(base64.urlsafe_b64encode(hashlib.sha256(f"stored-data:{source}".encode()).digest()))
+
+
+def match_key(tenant_id: str, value: str) -> str:
+    """Compares identity numbers without storing them readable; the same number gives another key in another authority."""
+    source = settings.DATA_ENCRYPTION_KEY or settings.JWT_SECRET_KEY
+    normal = "".join(c for c in value.upper() if c.isalnum())
+    return hmac.new(f"match:{source}:{tenant_id}".encode(), normal.encode(), hashlib.sha256).hexdigest()
 
 
 def _password_mark(password_hash: str) -> str:
@@ -100,17 +107,11 @@ def _password_mark(password_hash: str) -> str:
 
 def create_change_token(user_id: str, password_hash: str) -> str:
     """For somebody who gave the right temporary password. It ends after 10 minutes or as soon as the password changes."""
-    now = datetime.now(timezone.utc)
-    payload = {"sub": user_id, "type": "change", "mark": _password_mark(password_hash), "exp": int((now + timedelta(minutes=10)).timestamp())}
-    return jwt.encode(payload, settings.JWT_SECRET_KEY, algorithm=settings.JWT_ALGORITHM)
+    return sign_token({"sub": user_id, "type": "change", "mark": _password_mark(password_hash)}, timedelta(minutes=10))
 
 
 def change_token_fits(payload: Dict[str, Any], password_hash: str) -> bool:
     return payload.get("type") == "change" and hmac.compare_digest(str(payload.get("mark")), _password_mark(password_hash))
-
-
-def round_usd(val: Decimal | float | int) -> Decimal:
-    return Decimal(str(val)).quantize(Decimal("0.0001"), rounding=ROUND_HALF_UP)
 
 
 def generate_totp_secret() -> str:
@@ -143,17 +144,3 @@ def verify_totp_code(secret: str, code: str, skew: int = 1) -> bool:
 def build_totp_uri(username: str, secret: str, issuer: str = "MBL") -> str:
     label = urllib.parse.quote(f"{issuer}:{username}")
     return f"otpauth://totp/{label}?secret={secret}&issuer={urllib.parse.quote(issuer)}&digits=6&period=30"
-
-
-def round_usd_display(val: Decimal | float | int) -> Decimal:
-    return Decimal(str(val)).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
-
-
-def to_khr(usd_amount: Decimal | float | int, rate: Decimal | float | int, step: int = 100) -> Decimal:
-    """NFR-021 & BR-014: Convert USD to KHR rounded to nearest 100 Riel."""
-    raw = Decimal(str(usd_amount)) * Decimal(str(rate))
-    if step <= 1:
-        return raw.quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
-    step_dec = Decimal(str(step))
-    rounded = (raw / step_dec).quantize(Decimal("1"), rounding=ROUND_HALF_UP) * step_dec
-    return rounded.quantize(Decimal("0.01"))

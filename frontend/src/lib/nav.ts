@@ -1,15 +1,18 @@
-// Navigation config — the ONLY file to edit when adding modules to the sidebar.
-// Generated/maintained from the SRS "Screen Inventory and Application Sitemap" (Section 14.3)
-// and "Navigation group" table. Labels are English source strings; Khmer comes from
-// lib/locales/km.json via tr(). `module` must match a key in backend app/core/rbac.py MODULES.
+// Navigation of the SRS (Section 14 and Appendix E). Labels are English; Khmer comes from lib/locales/km.json via tr().
+// `module` is a key of backend app/core/rbac.py MODULES; `letter` is the right a person needs (V when missing).
 import type { LucideIcon } from "lucide-react";
-import { LayoutDashboard, Users, ShieldCheck, Bell, Settings, ScrollText } from "lucide-react";
+import {
+  Activity, ArrowRightLeft, BadgeCheck, Bell, BookOpen, Building, Building2, CalendarDays, ClipboardCheck, Coins, Database, Eraser, FileBarChart, FileCheck, FileClock, FileInput, FileLock,
+  Fingerprint, GitCompare, Globe, HeartPulse, History, Hourglass, Home, KeyRound, Languages, LayoutDashboard, Link2, ListTree, Map, MapPin, MonitorSmartphone, Rows3, Scale, ScrollText,
+  Send, Server, Settings, ShieldAlert, ShieldCheck, Siren, Trash2, UserCog, Users,
+} from "lucide-react";
 
 export interface NavItem {
   href: string;
   label: string;
   icon: LucideIcon;
   module: string;
+  letter?: string;
 }
 
 export interface NavGroup {
@@ -22,31 +25,121 @@ export const NAV_GROUPS: NavGroup[] = [
   {
     key: "main",
     label: "Main",
-    items: [{ href: "/", label: "Dashboard", icon: LayoutDashboard, module: "dashboard" }],
+    items: [
+      { href: "/", label: "Dashboard", icon: LayoutDashboard, module: "dashboard" },
+      { href: "/reports", label: "Reports", icon: FileBarChart, module: "dashboard" },
+    ],
   },
-  // __MODULE_NAV_GROUPS__  (insert one group per SRS navigation group here)
+  {
+    key: "geo",
+    label: "Administrative geography",
+    items: [
+      { href: "/provinces", label: "Provinces", icon: Map, module: "geo" },
+      { href: "/districts", label: "Districts", icon: MapPin, module: "geo" },
+      { href: "/communes", label: "Communes", icon: Building, module: "geo" },
+      { href: "/villages", label: "Villages", icon: Home, module: "geo" },
+      { href: "/geo-changes", label: "Geo changes", icon: ArrowRightLeft, module: "geo" },
+    ],
+  },
+  // __MODULE_NAV_GROUPS__  (phases 2 to 4: applicants, premises, intake, review, letters, renewal, documents, monthly reports)
+  {
+    key: "jur",
+    label: "Jurisdiction policies",
+    items: [
+      { href: "/jurisdictions", label: "Jurisdictions", icon: Globe, module: "jur" },
+      { href: "/policy-versions", label: "Policy versions", icon: BookOpen, module: "jur" },
+      { href: "/licence-classes", label: "Licence classes", icon: BadgeCheck, module: "jur" },
+      { href: "/territories", label: "Territories", icon: ListTree, module: "jur" },
+      { href: "/case-policies", label: "Case policies", icon: Scale, module: "jur" },
+    ],
+  },
+  {
+    key: "loc",
+    label: "Languages and formats",
+    items: [
+      { href: "/locale-packs", label: "Locale packs", icon: Languages, module: "loc" },
+      { href: "/name-forms", label: "Name forms", icon: Fingerprint, module: "loc" },
+      { href: "/format-profiles", label: "Format profiles", icon: CalendarDays, module: "loc" },
+      { href: "/currency-rules", label: "Currency rules", icon: Coins, module: "loc" },
+      { href: "/template-reviews", label: "Template reviews", icon: FileCheck, module: "loc" },
+    ],
+  },
+  {
+    key: "gov",
+    label: "Privacy and data governance",
+    items: [
+      { href: "/data-policies", label: "Data policies", icon: FileLock, module: "gov" },
+      { href: "/residency-rules", label: "Residency rules", icon: Database, module: "gov" },
+      { href: "/privacy-cases", label: "Privacy cases", icon: ShieldAlert, module: "gov" },
+      { href: "/disclosures", label: "Disclosures", icon: Send, module: "gov" },
+      { href: "/erasure-jobs", label: "Erasure jobs", icon: Eraser, module: "gov" },
+    ],
+  },
+  {
+    key: "aud",
+    label: "Oversight and retention",
+    items: [
+      { href: "/events", label: "Events", icon: Activity, module: "aud" },
+      { href: "/audit-logs", label: "Change log", icon: ScrollText, module: "aud" },
+      { href: "/access-reviews", label: "Access reviews", icon: ClipboardCheck, module: "aud" },
+      { href: "/holds", label: "Holds", icon: Hourglass, module: "aud" },
+      { href: "/retention-rules", label: "Retention rules", icon: FileClock, module: "aud" },
+      { href: "/disposals", label: "Disposals", icon: Trash2, module: "aud" },
+    ],
+  },
+  {
+    key: "mig",
+    label: "Access migration",
+    items: [
+      { href: "/batches", label: "Batches", icon: FileInput, module: "mig" },
+      { href: "/source-rows", label: "Source rows", icon: Rows3, module: "mig" },
+      { href: "/crosswalks", label: "Crosswalks", icon: Link2, module: "mig" },
+      { href: "/exceptions", label: "Exceptions", icon: ShieldAlert, module: "mig" },
+      { href: "/reconciliations", label: "Reconciliations", icon: GitCompare, module: "mig" },
+    ],
+  },
+  {
+    key: "ops",
+    label: "Enterprise operations",
+    items: [
+      { href: "/identity-providers", label: "Identity providers", icon: KeyRound, module: "ops" },
+      { href: "/provisioning-events", label: "Provisioning events", icon: UserCog, module: "ops" },
+      { href: "/service-sites", label: "Service sites", icon: Server, module: "ops" },
+      { href: "/recovery-runs", label: "Recovery runs", icon: HeartPulse, module: "ops" },
+      { href: "/incident-records", label: "Incident records", icon: Siren, module: "ops" },
+    ],
+  },
+  {
+    key: "iam",
+    label: "Staff access",
+    items: [
+      { href: "/tenants", label: "Tenants", icon: Building2, module: "iam" },
+      { href: "/users", label: "Users", icon: Users, module: "iam" },
+      { href: "/roles", label: "Roles", icon: ShieldCheck, module: "iam" },
+      { href: "/grants", label: "Grants", icon: KeyRound, module: "iam" },
+      { href: "/sessions", label: "Sessions", icon: MonitorSmartphone, module: "iam" },
+      { href: "/login-history", label: "Sign-in history", icon: History, module: "iam", letter: "M" },
+    ],
+  },
   {
     key: "admin",
-    label: "Administration",
+    label: "System",
     items: [
-      { href: "/users", label: "Users & Roles", icon: Users, module: "users" },
-      { href: "/audit-logs", label: "Audit Log", icon: ScrollText, module: "users" },
       { href: "/notifications", label: "Notifications", icon: Bell, module: "notifications" },
       { href: "/settings", label: "Settings", icon: Settings, module: "settings" },
     ],
   },
 ];
 
-// Quick-create menu in the top bar. Pages open their create modal when `?create=1` is present.
-export const QUICK_ACTIONS: { href: string; label: string; module: string }[] = [
-  { href: "/users?create=1", label: "New User", module: "users" },
+// Quick-create menu in the top bar. Each page opens its form when `?create=1` is present.
+export const QUICK_ACTIONS: { path: string; label: string }[] = [
+  { path: "users", label: "New user" },
+  { path: "provinces", label: "New province" },
+  { path: "policy-versions", label: "New policy version" },
+  { path: "name-forms", label: "New name form" },
+  { path: "locale-packs", label: "New locale pack" },
+  { path: "privacy-cases", label: "New privacy case" },
+  { path: "holds", label: "New hold" },
+  { path: "access-reviews", label: "New access review" },
+  { path: "incident-records", label: "New incident" },
 ];
-
-// Global search (Ctrl+K): a query starting with a document prefix jumps to that list page.
-export const SEARCH_PREFIX_ROUTES: { prefix: string; href: string }[] = [
-  // { prefix: "INV-", href: "/invoices" },
-];
-// Fallback list page for free-text searches.
-export const SEARCH_FALLBACK_ROUTE = "/users";
-
-export const ROLE_BADGE_ICON = ShieldCheck;

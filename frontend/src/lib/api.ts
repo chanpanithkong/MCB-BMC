@@ -1,8 +1,6 @@
-const API_BASE = process.env.NEXT_PUBLIC_API_URL || "/api/v1";
+import { getCurrentLang } from "@/lib/i18n";
 
-export function getApiBase(): string {
-  return API_BASE;
-}
+const API_BASE = process.env.NEXT_PUBLIC_API_URL || "/api/v1";
 
 export function getAccessToken(): string | null {
   if (typeof window === "undefined") return null;
@@ -21,142 +19,125 @@ export function clearTokens() {
   localStorage.removeItem("app_refresh_token");
 }
 
-export function formatUSD(amount: number | string | null | undefined): string {
-  const num = Number(amount ?? 0);
-  return new Intl.NumberFormat("en-US", {
-    style: "currency",
-    currency: "USD",
-    minimumFractionDigits: 2,
-    maximumFractionDigits: 2,
-  }).format(Number.isFinite(num) ? num : 0);
-}
-
-export function formatKHR(amountUsd: number | string | null | undefined, rate = 4050): string {
-  const num = Number(amountUsd ?? 0) * rate;
-  const rounded = Math.round(num / 100) * 100;
-  return `៛${new Intl.NumberFormat("en-US").format(Number.isFinite(rounded) ? rounded : 0)}`;
-}
-
-export function formatKHRDirect(amountKhr: number | string | null | undefined): string {
-  const num = Math.round(Number(amountKhr ?? 0));
-  return `៛${new Intl.NumberFormat("en-US").format(Number.isFinite(num) ? num : 0)}`;
+export interface FieldError {
+  field: string;
+  message_en?: string;
+  message_km?: string;
 }
 
 export class ApiError extends Error {
-  status: number;
-  code: string;
-  constructor(status: number, code: string, message: string) {
+  constructor(
+    public status: number,
+    public code: string,
+    message: string,
+    public details?: unknown
+  ) {
     super(message);
-    this.status = status;
-    this.code = code;
+  }
+  /** Names of the fields that the server refused. */
+  get fields(): FieldError[] {
+    return Array.isArray(this.details) ? (this.details as FieldError[]).filter((d) => d && typeof d.field === "string") : [];
   }
 }
 
-async function tryRefresh(): Promise<string | null> {
-  const refresh = typeof window !== "undefined" ? localStorage.getItem("app_refresh_token") : null;
-  if (!refresh) return null;
-  try {
-    const res = await fetch(`${API_BASE}/auth/refresh`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ refresh_token: refresh }),
-    });
-    if (!res.ok) return null;
-    const json = await res.json();
-    const newAccess = json?.data?.access_token;
-    const newRefresh = json?.data?.refresh_token;
-    if (newAccess) {
-      setTokens(newAccess, newRefresh);
-      return newAccess;
+let renewing: Promise<boolean> | null = null;
+
+/** One renewal at a time: each refresh token works once, so parallel requests share the answer. */
+function renew(): Promise<boolean> {
+  renewing ??= (async () => {
+    const refresh = localStorage.getItem("app_refresh_token");
+    if (!refresh) return false;
+    try {
+      const res = await fetch(`${API_BASE}/auth/refresh`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ refresh_token: refresh }),
+      });
+      if (!res.ok) return false;
+      const json = await res.json();
+      setTokens(json.data.access_token, json.data.refresh_token);
+      return true;
+    } catch {
+      return false;
     }
-    return null;
-  } catch {
-    return null;
-  }
+  })().finally(() => {
+    renewing = null;
+  });
+  return renewing;
 }
 
-export async function apiFetch<T = unknown>(
-  path: string,
-  options: RequestInit = {},
-  retry = true
-): Promise<T> {
-  const token = getAccessToken();
-  const branchId = typeof window !== "undefined" ? localStorage.getItem("app.branch") || "" : "";
-  const headers = new Headers(options.headers || {});
-  if (!headers.has("Content-Type") && !(options.body instanceof FormData)) {
-    headers.set("Content-Type", "application/json");
-  }
-  if (token) {
-    headers.set("Authorization", `Bearer ${token}`);
-  }
-  if (branchId && !headers.has("X-Branch-Id")) {
-    headers.set("X-Branch-Id", branchId);
-  }
+let askForCode: (() => Promise<boolean>) | null = null;
+/** The dialog that asks for the authenticator code when an approval or an export needs it (FR-152). */
+export function onStepUp(ask: (() => Promise<boolean>) | null) {
+  askForCode = ask;
+}
 
+async function errorOf(res: Response): Promise<ApiError> {
+  const json = await res.json().catch(() => null);
+  const err = json?.error ?? {};
+  const message = (getCurrentLang() === "km" && err.message_km) || err.message;
+  return new ApiError(res.status, err.code || "ERR_API", message || (getCurrentLang() === "km" ? "សំណើមិនបានសម្រេច។ សូមព្យាយាមម្តងទៀត។" : `The server did not answer as expected (${res.status}). Please try again.`), err.details);
+}
+
+/** Sends one request with the session. Renews the session or asks for the authenticator code when the server wants that, then tries again. */
+async function send(path: string, options: RequestInit = {}): Promise<Response> {
+  const go = () => {
+    const headers = new Headers(options.headers || {});
+    const token = getAccessToken();
+    if (token) headers.set("Authorization", `Bearer ${token}`);
+    if (options.body && !(options.body instanceof FormData) && !headers.has("Content-Type")) headers.set("Content-Type", "application/json");
+    return fetch(`${API_BASE}${path}`, { ...options, headers });
+  };
   let res: Response;
   try {
-    res = await fetch(`${API_BASE}${path}`, {
-      ...options,
-      headers,
-    });
-  } catch {
-    throw new ApiError(
-      0,
-      "ERR_NETWORK",
-      `Cannot connect to backend API (${API_BASE}). Ensure the FastAPI backend is running on port 8000.`
-    );
-  }
-
-  if (res.status === 401 && retry && !path.startsWith("/auth/login")) {
-    const refreshed = await tryRefresh();
-    if (refreshed) {
-      return apiFetch<T>(path, options, false);
+    res = await go();
+    if (res.status === 401 && !path.startsWith("/auth/login") && !path.startsWith("/auth/sso")) {
+      if (await renew()) res = await go();
+      if (res.status === 401) {
+        const had = getAccessToken();
+        clearTokens();
+        if (had && window.location.pathname !== "/login") window.location.href = "/login";
+      }
     }
-    clearTokens();
-    if (typeof window !== "undefined" && window.location.pathname !== "/login") {
-      window.location.href = "/login";
+    if (res.status === 403 && askForCode) {
+      const code = (await res.clone().json().catch(() => null))?.error?.code;
+      if (code === "STEP_UP_REQUIRED" && (await askForCode())) res = await go();
     }
-  }
-
-  const text = await res.text();
-  let json: Record<string, unknown> = {};
-  try {
-    json = text ? JSON.parse(text) : {};
   } catch {
-    throw new ApiError(res.status, "ERR_PARSE", text || "Unexpected server response");
+    throw new ApiError(0, "ERR_NETWORK", getCurrentLang() === "km" ? "មិនអាចភ្ជាប់ទៅម៉ាស៊ីនមេបានទេ។ សូមពិនិត្យបណ្តាញរបស់អ្នក។" : "The server cannot be reached. Check your network and try again.");
   }
+  if (!res.ok) throw await errorOf(res);
+  return res;
+}
 
-  if (!res.ok) {
-    const errObj = (json?.error as Record<string, string>) || {};
-    throw new ApiError(
-      res.status,
-      errObj.code || "ERR_API",
-      errObj.message || `Request failed (${res.status})`
-    );
-  }
-
+export async function apiFetch<T = unknown>(path: string, options: RequestInit = {}): Promise<T> {
+  const json = await (await send(path, options)).json();
   return (json.data !== undefined ? json.data : json) as T;
 }
 
+/** A change that is safe to repeat: the server does the work of one key only once. */
+export async function apiChange<T = unknown>(method: "POST" | "PATCH", path: string, body: unknown, key: string): Promise<T> {
+  return apiFetch<T>(path, { method, body: JSON.stringify(body), headers: { "Idempotency-Key": key } });
+}
+
+export function newKey(): string {
+  // randomUUID exists only on https and localhost
+  return globalThis.crypto?.randomUUID?.() ?? `${Date.now()}-${Math.random().toString(36).slice(2)}`;
+}
+
+export async function fetchBlob(path: string): Promise<Blob> {
+  return (await send(path)).blob();
+}
+
 export async function downloadFile(path: string, filename: string) {
-  const token = getAccessToken();
-  const branchId = typeof window !== "undefined" ? localStorage.getItem("app.branch") || "" : "";
-  const headers: Record<string, string> = {};
-  if (token) headers.Authorization = `Bearer ${token}`;
-  if (branchId) headers["X-Branch-Id"] = branchId;
-  const res = await fetch(`${API_BASE}${path}`, {
-    headers,
-  });
-  if (!res.ok) throw new Error(`Download failed (${res.status})`);
-  const blob = await res.blob();
-  const url = URL.createObjectURL(blob);
+  const url = URL.createObjectURL(await fetchBlob(path));
   const a = document.createElement("a");
   a.href = url;
   a.download = filename;
   document.body.appendChild(a);
   a.click();
   a.remove();
-  URL.revokeObjectURL(url);
+  setTimeout(() => URL.revokeObjectURL(url), 10000);
 }
 
 export interface PageMeta {
@@ -167,19 +148,6 @@ export interface PageMeta {
 
 /** For server-paginated list endpoints that return { data, meta } (see backend services/common.paginate). */
 export async function apiFetchPage<T = unknown>(path: string): Promise<{ data: T[]; meta: PageMeta }> {
-  const token = getAccessToken();
-  const headers: Record<string, string> = {};
-  if (token) headers.Authorization = `Bearer ${token}`;
-  const branchId = typeof window !== "undefined" ? localStorage.getItem("app.branch") || "" : "";
-  if (branchId) headers["X-Branch-Id"] = branchId;
-  let res = await fetch(`${API_BASE}${path}`, { headers });
-  if (res.status === 401 && (await tryRefresh())) {
-    headers.Authorization = `Bearer ${getAccessToken()}`;
-    res = await fetch(`${API_BASE}${path}`, { headers });
-  }
-  const json = await res.json().catch(() => ({}));
-  if (!res.ok) {
-    throw new ApiError(res.status, json?.error?.code || "ERR_API", json?.error?.message || `Request failed (${res.status})`);
-  }
+  const json = await (await send(path)).json();
   return { data: (json.data ?? []) as T[], meta: (json.meta ?? { page: 1, page_size: 25, total: (json.data ?? []).length }) as PageMeta };
 }

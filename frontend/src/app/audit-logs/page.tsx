@@ -1,67 +1,64 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
+import React from "react";
+import { ScrollText } from "lucide-react";
 import { useAuth } from "@/components/auth-provider";
+import { PagedLog } from "@/components/paged-log";
+import { AnyValue, nameOf } from "@/components/resource/facts";
+import { Badge, PageHeader } from "@/components/ui";
 import { formatDateTime } from "@/lib/i18n";
-import { apiFetch } from "@/lib/api";
-import { Badge, Card, Input, PageHeader, PaginationBar, Th, usePagination } from "@/components/ui";
 
 interface Log {
   id: string;
-  role_code?: string;
-  client_ip?: string;
-  endpoint?: string;
+  role_code: string | null;
+  client_ip: string | null;
   action: string;
   entity_type: string;
-  entity_id?: string;
-  reason?: string;
+  entity_id: string | null;
+  old_values: Record<string, unknown> | null;
+  new_values: Record<string, unknown> | null;
   created_at: string;
 }
 
-export default function AuditLogsPage() {
+function Changes({ log }: { log: Log }) {
   const { tr } = useAuth();
-  const [rows, setRows] = useState<Log[]>([]);
-  const [q, setQ] = useState("");
-  const filtered = rows.filter((r) => [r.action, r.entity_type, r.entity_id, r.role_code, r.endpoint].join(" ").toLowerCase().includes(q.toLowerCase()));
-  const pager = usePagination(filtered, 20);
+  const names = [...new Set([...Object.keys(log.old_values ?? {}), ...Object.keys(log.new_values ?? {})])];
+  if (names.length === 0) return <span className="text-muted-foreground">—</span>;
+  return (
+    <details className="max-w-md">
+      <summary className="cursor-pointer font-medium text-primary khmer-safe">{tr("{n} values", { n: names.length })}</summary>
+      <dl className="mt-1.5 space-y-1.5">
+        {names.map((n) => (
+          <div key={n}>
+            <dt className="text-muted-foreground khmer-safe">{tr(nameOf(n))}</dt>
+            <dd className="break-words">
+              {log.old_values && n in log.old_values && <><s className="text-muted-foreground"><AnyValue value={log.old_values[n]} /></s>{" → "}</>}
+              <AnyValue value={log.new_values?.[n]} />
+            </dd>
+          </div>
+        ))}
+      </dl>
+    </details>
+  );
+}
 
-  useEffect(() => {
-    apiFetch<Log[]>("/audit-logs").then(setRows).catch(() => setRows([]));
-  }, []);
-
+export default function AuditLogsPage() {
+  const { tr, lang } = useAuth();
   return (
     <div className="space-y-5">
-      <PageHeader title={tr("Audit Log")} subtitle={tr("Append-only record of every create, update, approval and deletion")} />
-      <Card className="p-4">
-        <Input className="mb-4 max-w-md" placeholder="Filter by action, entity, role or endpoint..." value={q} onChange={(e) => setQ(e.target.value)} />
-        <div className="overflow-x-auto">
-          <table className="w-full text-left text-sm">
-            <thead>
-              <tr className="border-b border-border text-xs font-semibold uppercase text-muted-foreground">
-                <Th sortKey="created_at" pager={pager}>{tr("Time")}</Th>
-                <Th sortKey="action" pager={pager}>{tr("Action")}</Th>
-                <Th sortKey="entity_type" pager={pager}>{tr("Entity")}</Th>
-                <Th sortKey="role_code" pager={pager}>{tr("Role")}</Th>
-                <Th>{tr("Endpoint")}</Th>
-                <Th>{tr("IP")}</Th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-border">
-              {pager.pagedItems.map((l) => (
-                <tr key={l.id}>
-                  <td className="px-2 py-2 text-xs tabular-nums">{formatDateTime(l.created_at)}</td>
-                  <td className="px-2 py-2"><Badge tone="indigo">{l.action}</Badge></td>
-                  <td className="px-2 py-2 text-xs">{l.entity_type} <span className="font-mono text-muted-foreground">{l.entity_id?.slice(0, 8)}</span></td>
-                  <td className="px-2 py-2 text-xs">{l.role_code}</td>
-                  <td className="px-2 py-2 font-mono text-xs">{l.endpoint}</td>
-                  <td className="px-2 py-2 font-mono text-xs">{l.client_ip}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-        <PaginationBar page={pager.page} totalPages={pager.totalPages} totalItems={pager.totalItems} pageSize={pager.pageSize} onPageChange={pager.setPage} onPageSizeChange={pager.setPageSize} />
-      </Card>
+      <PageHeader title="Change log" subtitle="Every change with the values before and after it. Personal values are masked." icon={ScrollText} />
+      <PagedLog<Log>
+        url="/audit-logs"
+        search="Search by step, kind of record or reference..."
+        columns={[
+          { label: "Time", cell: (l) => <span className="whitespace-nowrap tabular-nums">{formatDateTime(l.created_at, lang)}</span> },
+          { label: "Step", cell: (l) => <Badge tone="indigo">{l.action.replaceAll("_", " ")}</Badge> },
+          { label: "Record", cell: (l) => <>{tr(nameOf(l.entity_type))} <span className="font-mono text-muted-foreground">{l.entity_id?.slice(0, 8)}</span></> },
+          { label: "Role", cell: (l) => <span className="break-words">{l.role_code?.replaceAll("_", " ")}</span> },
+          { label: "Values", cell: (l) => <Changes log={l} /> },
+          { label: "Address", cell: (l) => <span className="font-mono">{l.client_ip}</span> },
+        ]}
+      />
     </div>
   );
 }

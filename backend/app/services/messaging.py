@@ -24,8 +24,9 @@ import uuid
 from cryptography.fernet import Fernet, InvalidToken
 import httpx
 from sqlalchemy import select
-from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
+from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core import tenancy
 from app.core.config import get_settings
 from app.core.exceptions import AppException, not_found, unprocessable
 from app.models.auth import Notification
@@ -38,6 +39,9 @@ KINDS = ("telegram", "webhook", "sms", "email")
 # notify(category="stock", ...) adds its key here.
 CATEGORIES: dict[str, str] = {
     "general": "General alerts",
+    "incident": "Incidents",
+    "privacy": "Privacy and data location",
+    "system": "System and backups",
     # __ALERT_CATEGORIES__
 }
 DEFAULT_CATEGORIES = list(CATEGORIES)
@@ -381,13 +385,17 @@ def _utc(value: datetime) -> datetime:
     return value if value.tzinfo else value.replace(tzinfo=timezone.utc)
 
 
-async def run_messaging(sessions: async_sessionmaker[AsyncSession], now: datetime | None = None) -> int:
-    """Queue new alerts for every channel that is on, then send what is due. Returns the number of messages tried."""
+async def run_messaging(now: datetime | None = None) -> int:
+    """Every authority with its own channels and its own alerts. Returns the number of messages tried."""
     if not settings.MESSAGING_ENABLED:
         return 0
-    now = now or datetime.now(timezone.utc)
+    return sum([await _run_for(tenant_id, now or datetime.now(timezone.utc)) for tenant_id in await tenancy.all_tenant_ids()])
+
+
+async def _run_for(tenant_id: uuid.UUID, now: datetime) -> int:
+    """Queue new alerts for every channel that is on, then send what is due."""
     tried = 0
-    async with sessions() as db:
+    async with tenancy.tenant_session(tenant_id) as db:
         # A message cut off by a restart may have arrived: it is reported, not repeated.
         lost = (await db.execute(select(MessageDelivery).where(MessageDelivery.status == "sending", MessageDelivery.updated_at < now - timedelta(minutes=10)))).scalars().all()
         for message in lost:

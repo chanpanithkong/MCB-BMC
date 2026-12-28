@@ -2,7 +2,6 @@
 import hashlib
 import hmac
 import json
-from types import SimpleNamespace
 from datetime import datetime, timedelta, timezone
 
 import httpx
@@ -11,11 +10,11 @@ import pytest_asyncio
 from sqlalchemy import delete, select, update
 
 from app.api.v1.notifications import notify
-from app.core.database import AsyncSessionLocal
+from app.core import tenancy
 from app.models.auth import AuditLog, Notification
 from app.models.messaging import MessageChannel, MessageDelivery
 from app.services import messaging
-from tests.conftest import login_as
+from tests.conftest import PASSWORDS, home_id, login_as
 
 pytestmark = pytest.mark.asyncio
 TOKEN = "123456789:" + "x" * 35
@@ -23,9 +22,8 @@ TELEGRAM = {"enabled": True, "secret": TOKEN, "config": {"chat_ids": "-100123456
 
 
 class Api:
-    sessions = AsyncSessionLocal
-
-    def __init__(self, client, token):
+    def __init__(self, client, token, home):
+        self.sessions = lambda: tenancy.tenant_session(home)
         self.client, self.headers = client, {"Authorization": f"Bearer {token}"}
 
     async def call(self, method, path, status=200, json=None):
@@ -44,8 +42,9 @@ class Api:
 async def api(client, monkeypatch):
     monkeypatch.setitem(messaging.CATEGORIES, "stock", "Low stock")
     monkeypatch.setitem(messaging.CATEGORIES, "payment", "Payments")
-    yield Api(client, await login_as(client, "admin", "Admin@2026!"))
-    async with AsyncSessionLocal() as db:
+    api = Api(client, await login_as(client, "administrator"), await home_id())
+    yield api
+    async with api.sessions() as db:
         for table in (MessageDelivery, MessageChannel, Notification):
             await db.execute(delete(table))
         await db.commit()
@@ -86,11 +85,11 @@ async def test_alert_goes_out_once_and_only_new_ones(api, net):
     calls, _ = net
     await alert(api)
     await api.call("PUT", "/settings/message-channels/telegram", json=TELEGRAM)
-    assert await messaging.run_messaging(api.sessions) == 0, "alerts from before are not sent"
+    assert await messaging.run_messaging() == 0, "alerts from before are not sent"
     await alert(api)
     await alert(api, category="payment")
-    assert await messaging.run_messaging(api.sessions) == 1
-    assert await messaging.run_messaging(api.sessions) == 0
+    assert await messaging.run_messaging() == 1
+    assert await messaging.run_messaging() == 0
     assert len(calls) == 1 and str(calls[0].url) == f"https://api.telegram.org/bot{TOKEN}/sendMessage"
     assert json.loads(calls[0].content)["chat_id"] == "-1001234567890"
     assert [m.status for m in await log(api)] == ["sent"]
@@ -113,7 +112,7 @@ async def test_failed_message_is_retried_then_given_up(api, net):
     await alert(api)
     now = datetime.now(timezone.utc)
     for _ in range(8):
-        await messaging.run_messaging(api.sessions, now)
+        await messaging.run_messaging(now)
         now += timedelta(hours=2)
     message = (await log(api))[0]
     assert len(calls) == 5 and message.status == "failed"
@@ -121,7 +120,7 @@ async def test_failed_message_is_retried_then_given_up(api, net):
     # A refused key is not tried again
     state["status"] = 401
     await alert(api)
-    await messaging.run_messaging(api.sessions)
+    await messaging.run_messaging()
     assert (await log(api))[-1].status == "failed" and len(calls) == 6
 
 
@@ -129,11 +128,11 @@ async def test_interrupted_message_is_reported_not_repeated(api, net):
     calls, _ = net
     await api.call("PUT", "/settings/message-channels/telegram", json=TELEGRAM)
     await alert(api)
-    await messaging.run_messaging(api.sessions)
+    await messaging.run_messaging()
     async with api.sessions() as db:
         await db.execute(update(MessageDelivery).values(status="sending", updated_at=datetime.now(timezone.utc) - timedelta(hours=1)))
         await db.commit()
-    await messaging.run_messaging(api.sessions)
+    await messaging.run_messaging()
     assert (await log(api))[0].status == "failed" and len(calls) == 1
 
 
@@ -186,21 +185,15 @@ async def test_nothing_leaves_a_restored_copy(api, net, monkeypatch):
     await api.call("PUT", "/settings/message-channels/telegram", json=TELEGRAM)
     await alert(api)
     monkeypatch.setattr(messaging.settings, "MESSAGING_ENABLED", False)
-    assert await messaging.run_messaging(api.sessions) == 0
+    assert await messaging.run_messaging() == 0
     assert (await api.post("/settings/message-channels/telegram/test"))[0]["status"] == "failed"
     assert calls == []
 
 
-async def test_settings_need_the_update_permission(api, net):
-    from app.core.deps import CurrentUser, get_current_user
-    from app.main import app
-
-    app.dependency_overrides[get_current_user] = lambda: CurrentUser(SimpleNamespace(id=None, username="x", branch_id=None), "STAFF", {"settings": {"can_view": True}})
-    try:
-        for method, path in (("GET", "message-channels"), ("PUT", "message-channels/telegram"), ("POST", "message-channels/telegram/test"), ("GET", "message-deliveries")):
-            await api.call(method, f"/settings/{path}", 403, TELEGRAM)
-    finally:
-        app.dependency_overrides.clear()
+async def test_settings_need_the_update_permission(client, api, net):
+    other = Api(client, await login_as(client, "registrar", PASSWORDS["registrar"]), None)
+    for method, path in (("GET", "message-channels"), ("PUT", "message-channels/telegram"), ("POST", "message-channels/telegram/test"), ("GET", "message-deliveries")):
+        await other.call(method, f"/settings/{path}", 403, TELEGRAM)
 
 
 @pytest.mark.parametrize("kind,config", [

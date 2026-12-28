@@ -173,7 +173,7 @@ case "${1:-run}" in
       adm -q -c "drop database ${DB}_restoring"; say "The restore failed. Nothing was changed."; exit 1
     fi
     # A sign-in that was ended after this backup must not come back to life
-    sql -q -d "${DB}_restoring" -c "update refresh_tokens set revoked = true where not revoked" -c analyze || { say "The restore failed. Nothing was changed."; exit 1; }
+    sql -q -d "${DB}_restoring" -c "update sessions set state = 'REVOKED' where state = 'ACTIVE'" -c analyze || { say "The restore failed. Nothing was changed."; exit 1; }
     adm -c "select pg_terminate_backend(pid) from pg_stat_activity where datname in ('$DB', '${DB}_before_restore')" > /dev/null
     adm -q -c "drop database if exists ${DB}_before_restore" || exit 1
     # Both names change together or not at all

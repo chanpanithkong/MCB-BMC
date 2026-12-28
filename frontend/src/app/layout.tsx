@@ -3,6 +3,7 @@ import localFont from "next/font/local";
 import "./globals.css";
 import { AuthProvider } from "@/components/auth-provider";
 import { AppShell } from "@/components/app-shell";
+import { StepUpDialog } from "@/components/step-up";
 import { TooltipLayer } from "@/components/tooltip-layer";
 
 const geistSans = localFont({
@@ -31,7 +32,7 @@ const khmer = localFont({
 
 export const metadata: Metadata = {
   title: { default: "MBL — Money Changer Business Licensing System", template: "%s · MBL" },
-  description: "Money Changer Business Licensing System — implementation of MBL SRS",
+  description: "Licensing of money changer businesses",
 };
 
 const themeScript = `try{var t=localStorage.getItem("app.theme");if(t)document.documentElement.dataset.theme=t;var a=localStorage.getItem("app.accent");if(a)document.documentElement.dataset.accent=a;var x=localStorage.getItem("app.text");if(x&&x!=="md")document.documentElement.dataset.text=x}catch(e){}`;
@@ -49,6 +50,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
       <body className="font-sans">
         <AuthProvider>
           <AppShell>{children}</AppShell>
+          <StepUpDialog />
           <TooltipLayer />
         </AuthProvider>
       </body>

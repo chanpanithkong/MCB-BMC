@@ -6,15 +6,16 @@ from sqlalchemy import Boolean, DateTime, ForeignKey, Integer, String, Text, Uni
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.core.database import Base
-from app.models.base import JSONType, TimestampMixin, UUIDMixin, utc_now
+from app.models.base import JSONType, TenantScoped, TimestampMixin, UUIDMixin, utc_now
 
 
-class MessageChannel(Base, UUIDMixin, TimestampMixin):
+class MessageChannel(Base, UUIDMixin, TenantScoped, TimestampMixin):
     """One way to send staff alerts: telegram, webhook, sms or email."""
 
     __tablename__ = "message_channels"
+    __table_args__ = (UniqueConstraint("tenant_id", "kind", name="uq_message_channel_kind"),)
 
-    kind: Mapped[str] = mapped_column(String(16), unique=True, nullable=False)
+    kind: Mapped[str] = mapped_column(String(16), nullable=False)
     enabled: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
     # Only alerts raised after this moment are sent, so switching a channel on never sends old ones.
     active_from: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True), nullable=True)
@@ -23,7 +24,7 @@ class MessageChannel(Base, UUIDMixin, TimestampMixin):
     categories: Mapped[list[str]] = mapped_column(JSONType, default=list, nullable=False)
 
 
-class MessageDelivery(Base, UUIDMixin, TimestampMixin):
+class MessageDelivery(Base, UUIDMixin, TenantScoped, TimestampMixin):
     """The outcome of every message, one row per alert, channel and recipient."""
 
     __tablename__ = "message_deliveries"

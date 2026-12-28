@@ -5,7 +5,7 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import {
   Building2,
-  Check,
+  CalendarCheck2,
   PanelLeft,
   ChevronDown,
   ChevronRight,
@@ -18,15 +18,16 @@ import {
   Maximize2,
   Minimize2,
   ArrowRight,
-  Coins,
   UserCheck,
 } from "lucide-react";
-import { NAV_GROUPS, QUICK_ACTIONS, SEARCH_FALLBACK_ROUTE, SEARCH_PREFIX_ROUTES } from "@/lib/nav";
-import { type BranchOption, useAuth } from "@/components/auth-provider";
+import { NAV_GROUPS, QUICK_ACTIONS } from "@/lib/nav";
+import { isPublicPage, useAuth } from "@/components/auth-provider";
 import { apiFetch } from "@/lib/api";
 import { LanguageMenu } from "@/components/language-menu";
 import { cn, Modal, Tooltip, useDismissPopover } from "@/components/ui";
 
+/** Registers that the search field looks in when no page has that name. */
+const SEARCHABLE = ["/users", "/villages", "/name-forms", "/policy-versions", "/privacy-cases", "/incident-records", "/events", "/batches"];
 const CONTROL = "h-10 rounded-full border border-border bg-card shadow-[0_1px_2px_0_rgb(0_0_0/0.04)]";
 
 const ACCENTS: Record<string, string> = {
@@ -219,8 +220,8 @@ function NotificationsDropdown({
         collected.push({
           id: `ntf-${n.id}`,
           severity: n.severity,
-          title: n.title,
-          subtitle: n.message,
+          title: tr(n.title),
+          subtitle: tr(n.message),
           href: n.href || "/notifications",
         });
       }
@@ -343,163 +344,8 @@ function NotificationsDropdown({
   );
 }
 
-function BranchSwitcher({
-  branches,
-  activeBranchId,
-  lang,
-  onChange,
-  tr,
-}: {
-  branches: BranchOption[];
-  activeBranchId: string;
-  lang: string;
-  onChange: (id: string) => void;
-  tr: (key: string) => string;
-}) {
-  const [open, setOpen] = useState(false);
-  const containerRef = useDismissPopover(open, React.useCallback(() => setOpen(false), []));
-
-  const selected = branches.find((b) => b.id === activeBranchId) ?? null;
-  const branchName = (b: BranchOption) => (lang === "km" && b.name_km ? b.name_km : b.name_en);
-
-  return (
-    <div className="relative" ref={containerRef}>
-      <Tooltip content={tr("Switch Active Branch Filter")} side="bottom">
-        <button
-          type="button"
-          aria-label="Active Branch"
-          aria-haspopup="listbox"
-          aria-expanded={open}
-          onClick={() => setOpen((v) => !v)}
-          className={cn(
-            CONTROL,
-            "inline-flex cursor-pointer items-center gap-2 px-3 text-xs font-medium transition-colors hover:bg-accent/60 hover:border-primary/35",
-            open && "border-primary/40 bg-accent/60",
-            selected && "border-primary/30 bg-accent/40 text-foreground"
-          )}
-        >
-          <Building2 className={cn("size-3.5 shrink-0", selected ? "text-primary" : "text-muted-foreground")} />
-          {selected ? (
-            <>
-              <span className="rounded-md bg-primary/12 px-1.5 py-0.5 font-mono text-[10px] font-bold text-primary">
-                {selected.code}
-              </span>
-              <span className="hidden max-w-28 truncate font-medium text-foreground khmer-safe xl:inline">
-                {branchName(selected)}
-              </span>
-            </>
-          ) : (
-            <span className="hidden truncate text-foreground khmer-safe md:inline">{tr("All Branches")}</span>
-          )}
-          <ChevronDown
-            className={cn(
-              "size-3.5 shrink-0 text-muted-foreground transition-transform duration-150",
-              open && "rotate-180 text-foreground"
-            )}
-          />
-        </button>
-      </Tooltip>
-
-      {open && (
-        <div
-          role="listbox"
-          aria-label={tr("Active Branch")}
-          className="absolute right-0 z-50 mt-2 w-72 overflow-hidden rounded-xl border border-border bg-popover text-popover-foreground shadow-xl"
-        >
-          <div className="flex items-center justify-between border-b border-border bg-muted/40 px-3.5 py-2.5">
-            <div>
-              <p className="text-xs font-semibold text-foreground khmer-safe">{tr("Active Branch Scope")}</p>
-              <p className="text-[11px] text-muted-foreground khmer-safe">{tr("Filter figures and records")}</p>
-            </div>
-            <span className="rounded-full bg-card px-2 py-0.5 font-mono text-[10px] font-semibold text-muted-foreground ring-1 ring-border">
-              {branches.length}
-            </span>
-          </div>
-
-          <div className="max-h-72 overflow-y-auto p-1.5 space-y-0.5">
-            <button
-              type="button"
-              role="option"
-              aria-selected={!activeBranchId}
-              onClick={() => {
-                onChange("");
-                setOpen(false);
-              }}
-              className={cn(
-                "flex w-full cursor-pointer items-center justify-between gap-2.5 rounded-lg px-2.5 py-2 text-left text-xs transition-colors",
-                !activeBranchId
-                  ? "bg-accent text-accent-foreground font-semibold"
-                  : "text-foreground hover:bg-muted/60"
-              )}
-            >
-              <span className="flex min-w-0 items-center gap-2.5">
-                <span className="grid size-7 shrink-0 place-items-center rounded-lg border border-border bg-card text-muted-foreground">
-                  <Building2 className="size-3.5" />
-                </span>
-                <span className="min-w-0">
-                  <span className="block truncate font-medium khmer-safe">{tr("All Branches")}</span>
-                  <span className="block truncate text-[11px] font-normal text-muted-foreground khmer-safe">
-                    {tr("Combined multi-branch overview")}
-                  </span>
-                </span>
-              </span>
-              {!activeBranchId && <Check className="size-4 shrink-0 text-primary" />}
-            </button>
-
-            <div className="my-1 h-px bg-border" />
-
-            {branches.map((b) => {
-              const isSelected = activeBranchId === b.id;
-              return (
-                <button
-                  key={b.id}
-                  type="button"
-                  role="option"
-                  aria-selected={isSelected}
-                  onClick={() => {
-                    onChange(b.id);
-                    setOpen(false);
-                  }}
-                  className={cn(
-                    "flex w-full cursor-pointer items-center justify-between gap-2.5 rounded-lg px-2.5 py-2 text-left text-xs transition-colors",
-                    isSelected
-                      ? "bg-accent text-accent-foreground font-semibold"
-                      : "text-foreground hover:bg-muted/60"
-                  )}
-                >
-                  <span className="flex min-w-0 items-center gap-2.5">
-                    <span
-                      className={cn(
-                        "grid h-7 min-w-11 shrink-0 place-items-center rounded-lg border px-1.5 font-mono text-[10px] font-bold",
-                        isSelected
-                          ? "border-primary/30 bg-primary text-primary-foreground"
-                          : "border-border bg-card text-foreground"
-                      )}
-                    >
-                      {b.code}
-                    </span>
-                    <span className="min-w-0">
-                      <span className="block truncate font-medium khmer-safe">{branchName(b)}</span>
-                      {b.name_km && lang !== "km" && (
-                        <span className="block truncate text-[11px] font-normal text-muted-foreground khmer-safe">
-                          {b.name_km}
-                        </span>
-                      )}
-                    </span>
-                  </span>
-                  {isSelected && <Check className="size-4 shrink-0 text-primary" />}
-                </button>
-              );
-            })}
-          </div>
-        </div>
-      )}
-    </div>
-  );
-}
-
 export function AppShell({ children }: { children: React.ReactNode }) {
-  const { user, loading, lang, exchangeRate, branches, activeBranchId, setActiveBranchId, t, tr, can, logout } = useAuth();
+  const { user, loading, lang, tr, can, roleNames, logout } = useAuth();
   const pathname = usePathname();
   const router = useRouter();
   const [collapsed, setCollapsed] = useState(false);
@@ -541,7 +387,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     return () => window.removeEventListener("keydown", handler);
   }, []);
 
-  if (pathname === "/login" || pathname === "/reset-password" || pathname.startsWith("/p/")) {
+  if (isPublicPage(pathname)) {
     return <>{children}</>;
   }
 
@@ -550,7 +396,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       <div className="flex min-h-screen items-center justify-center bg-sidebar text-muted-foreground">
         <div className="flex items-center gap-2.5 text-sm font-medium">
           <div className="size-4 animate-spin rounded-full border-2 border-primary border-t-transparent" />
-          <span>{t.common.loading}</span>
+          <span>{tr("Loading data...")}</span>
         </div>
       </div>
     );
@@ -572,7 +418,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const visibleGroups = navGroups
     .map((g) => ({
       ...g,
-      items: g.items.filter((it) => can(it.module, "view")),
+      items: g.items.filter((it) => can(it.module, it.letter)),
     }))
     .filter((g) => g.items.length > 0);
 
@@ -581,6 +427,9 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     .sort((a, b) => b.href.length - a.href.length)
     .find((i) => (i.href === "/" ? pathname === "/" : pathname === i.href || pathname.startsWith(i.href + "/")));
   const filteredCmdItems = allAllowedItems.filter((i) => i.label.toLowerCase().includes(cmdQuery.toLowerCase()));
+  // A text that is no page: look for it in the first register this person may read.
+  const searchable = SEARCHABLE.find((path) => can(path.slice(1)));
+  const quickActions = QUICK_ACTIONS.filter((a) => can(a.path, "create"));
   const initials = user.full_name_en
     .split(/\s+/)
     .map((p) => p[0])
@@ -593,10 +442,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     const q = cmdQuery.trim();
     if (!q) return;
     setCmdOpen(false);
-    const pref = SEARCH_PREFIX_ROUTES.find((r) => q.toUpperCase().startsWith(r.prefix.toUpperCase()));
-    if (pref) router.push(`${pref.href}?q=${encodeURIComponent(q)}`);
-    else if (filteredCmdItems.length > 0 && !q.includes(" ")) router.push(filteredCmdItems[0].href);
-    else router.push(`${SEARCH_FALLBACK_ROUTE}?q=${encodeURIComponent(q)}`);
+    if (filteredCmdItems.length > 0) router.push(filteredCmdItems[0].href);
+    else if (searchable) router.push(`${searchable}?q=${encodeURIComponent(q)}`);
   };
 
   return (
@@ -621,7 +468,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             {!narrow && (
               <span className="min-w-0 leading-tight">
                 <span className="block text-[15px] font-semibold tracking-tight text-foreground khmer-safe">MBL</span>
-                <span className="block truncate text-[11px] text-muted-foreground khmer-safe">{t.appSubtitle}</span>
+                <span className="block truncate text-[11px] text-muted-foreground khmer-safe">{tr("Money Changer Business Licensing System")}</span>
               </span>
             )}
           </Link>
@@ -688,21 +535,12 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                   {lang === "km" && user.full_name_km ? user.full_name_km : user.full_name_en}
                 </span>
                 <span className="ml-auto shrink-0 rounded-md bg-sidebar-accent px-1.5 py-0.5 text-[10.5px] font-medium whitespace-nowrap text-sidebar-accent-foreground khmer-safe">
-                  {lang === "km" && user.role_name_km ? user.role_name_km : user.role_name_en}
+                  {roleNames}
                 </span>
               </div>
               <div className="mt-2.5 flex items-baseline gap-2 border-t border-sidebar-border pt-2 text-xs">
-                {(() => {
-                  const br = branches.find((b) => b.id === (activeBranchId || user.branch_id)) ?? branches[0];
-                  return (
-                    <>
-                      <span className="min-w-0 flex-1 truncate text-sidebar-foreground khmer-safe">
-                        {br ? (lang === "km" && br.name_km ? br.name_km : br.name_en) : tr("All Branches")}
-                      </span>
-                      <span className="shrink-0 font-mono text-[10.5px] text-muted-foreground">{br?.code ?? ""}</span>
-                    </>
-                  );
-                })()}
+                <span className="min-w-0 flex-1 truncate text-sidebar-foreground khmer-safe">{user.tenant.office_name}</span>
+                <span className="shrink-0 font-mono text-[10.5px] text-muted-foreground">{user.tenant.office_code}</span>
               </div>
             </div>
           </div>
@@ -731,7 +569,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 {current?.section ?? "MBL"}
               </span>
               <ChevronRight className="hidden size-3.5 shrink-0 text-muted-foreground 2xl:block" />
-              <span className="truncate font-medium text-foreground khmer-safe">{current?.label ?? t.nav.dashboard}</span>
+              <span className="truncate font-medium text-foreground khmer-safe">{current?.label ?? tr("Dashboard")}</span>
             </nav>
 
             <div className="hidden min-w-36 flex-1 justify-center px-2 lg:flex">
@@ -742,7 +580,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                   className={cn(CONTROL, "flex w-full max-w-md cursor-pointer items-center gap-2.5 px-3.5 text-sm text-muted-foreground transition-colors hover:bg-accent/40")}
                 >
                   <Search className="size-4 shrink-0" />
-                  <span className="flex-1 truncate text-left text-xs">{t.searchPlaceholder}</span>
+                  <span className="flex-1 truncate text-left text-xs">{tr("Search or jump to a page (Ctrl+K)...")}</span>
                   <kbd className="hidden shrink-0 whitespace-nowrap rounded-md border border-border bg-muted/60 px-1.5 py-0.5 text-[10px] font-medium text-muted-foreground 2xl:block">
                     Ctrl K
                   </kbd>
@@ -753,18 +591,19 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
             <div className="flex shrink-0 items-center gap-2">
               {/* Quick Create Pill */}
+{quickActions.length > 0 && (
               <div className="relative" ref={quickRef}>
                 <Tooltip content={tr("Quick Create")} side="bottom">
                   <button
                     type="button"
                     aria-haspopup="menu"
                     aria-expanded={quickOpen}
-                    aria-label={t.quickCreate}
+                    aria-label={tr("Quick Create")}
                     onClick={() => setQuickOpen(!quickOpen)}
                     className={cn(CONTROL, "flex cursor-pointer items-center gap-1.5 border-primary bg-primary px-3.5 text-xs font-semibold text-primary-foreground transition-colors hover:bg-primary/90")}
                   >
                     <Plus className="size-3.5" />
-                    <span className="hidden sm:inline khmer-safe">{t.quickCreate}</span>
+                    <span className="hidden sm:inline khmer-safe">{tr("Quick Create")}</span>
                     <ChevronDown className={cn("size-3 opacity-85 transition-transform duration-150", quickOpen && "rotate-180")} />
                   </button>
                 </Tooltip>
@@ -777,8 +616,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                       {tr("Quick Actions")}
                     </div>
                     <div className="p-1.5 space-y-0.5">
-                      {QUICK_ACTIONS.filter((a) => can(a.module, "create")).map((a) => (
-                        <Link key={a.href} href={a.href} onClick={() => setQuickOpen(false)} className="flex items-center gap-2.5 rounded-lg px-2.5 py-2 text-xs font-medium text-foreground transition-colors hover:bg-accent">
+                      {quickActions.map((a) => (
+                        <Link key={a.path} href={`/${a.path}?create=1`} onClick={() => setQuickOpen(false)} className="flex items-center gap-2.5 rounded-lg px-2.5 py-2 text-xs font-medium text-foreground transition-colors hover:bg-accent">
                           <Plus className="size-3.5 text-muted-foreground" />
                           <span className="khmer-safe">{tr(a.label)}</span>
                         </Link>
@@ -787,23 +626,18 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                   </div>
                 )}
               </div>
+)}
 
-              {/* Branch Switcher Popover (FR-136) */}
-              {branches.length > 0 && (
-                <BranchSwitcher
-                  branches={branches}
-                  activeBranchId={activeBranchId}
-                  lang={lang}
-                  onChange={setActiveBranchId}
-                  tr={tr}
-                />
-              )}
-
-              {/* Active FX Rate Pill */}
-              <Tooltip content={tr("Active USD to KHR Exchange Rate")} side="bottom">
-                <span className={cn(CONTROL, "hidden items-center gap-2 pr-3.5 pl-3 whitespace-nowrap 2xl:flex border-success/25 bg-success-soft text-success")}>
-                  <Coins className="size-3.5" />
-                  <span className="text-xs font-semibold tabular-nums">$1 = ៛{Math.round(exchangeRate).toLocaleString("en-US")}</span>
+              {/* Authority and licence year: every figure on the screen belongs to them */}
+              <Tooltip content={tr("Authority and licence year")} side="bottom">
+                <span className={cn(CONTROL, "hidden items-center gap-2 px-3.5 text-xs font-medium whitespace-nowrap md:inline-flex")}>
+                  <Building2 className="size-3.5 text-primary" />
+                  <span className="font-mono text-[11px] font-semibold">{user.tenant.office_code}</span>
+                  {user.licence_year ? (
+                    <span className="hidden items-center gap-1.5 border-l border-border pl-2 text-muted-foreground tabular-nums xl:inline-flex">
+                      <CalendarCheck2 className="size-3.5" /> {user.licence_year}
+                    </span>
+                  ) : null}
                 </span>
               </Tooltip>
 
@@ -830,7 +664,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                     <span className="block truncate text-sm font-semibold text-foreground khmer-safe">
                       {lang === "km" && user.full_name_km ? user.full_name_km : user.full_name_en}
                     </span>
-                    <span className="block truncate text-xs text-muted-foreground khmer-safe">{lang === "km" && user.role_name_km ? user.role_name_km : user.role_name_en}</span>
+                    <span className="block truncate text-xs text-muted-foreground khmer-safe">{roleNames}</span>
                   </span>
                   <ChevronDown className={cn("hidden size-4 text-muted-foreground transition-transform duration-150 2xl:block", userMenuOpen && "rotate-180 text-foreground")} />
                 </button>
@@ -846,8 +680,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                         {initials}
                       </span>
                       <div className="min-w-0 leading-tight">
-                        <p className="truncate text-sm font-semibold text-foreground">{user.full_name_en}</p>
-                        <p className="mt-0.5 truncate text-xs text-muted-foreground">@{user.username} · {lang === "km" && user.role_name_km ? user.role_name_km : user.role_name_en}</p>
+                        <p className="truncate text-sm font-semibold text-foreground">{lang === "km" && user.full_name_km ? user.full_name_km : user.full_name_en}</p>
+                        <p className="mt-0.5 truncate text-xs text-muted-foreground">@{user.username} · {roleNames}</p>
                       </div>
                     </div>
                     <div className="h-px bg-border" />
@@ -868,7 +702,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                         className="flex w-full cursor-pointer items-center gap-2.5 rounded-lg px-3 py-2 text-sm text-danger hover:bg-danger-soft"
                       >
                         <LogOut className="size-4" />
-                        <span>{t.logout}</span>
+                        <span>{tr("Sign Out")}</span>
                       </button>
                     </div>
                   </div>
@@ -878,7 +712,14 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           </header>
 
           <main className="scrollbar-thin flex-1 overflow-x-hidden px-4 py-6 lg:px-8">
-            <div key={activeBranchId || "all"} className="mx-auto w-full max-w-[1500px]">{children}</div>
+            <div className="mx-auto w-full max-w-[1500px]">
+              {user.tenant.read_only && (
+                <p role="status" className="mb-4 rounded-lg border border-warning/30 bg-warning-soft px-4 py-2.5 text-sm text-warning khmer-safe">
+                  {tr("This authority can only be read until its recovery is reconciled.")}
+                </p>
+              )}
+              {children}
+            </div>
           </main>
         </div>
       </div>
@@ -892,7 +733,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               autoFocus
               value={cmdQuery}
               onChange={(e) => setCmdQuery(e.target.value)}
-              placeholder={tr("Search a number, name, phone or page...")}
+              placeholder={tr("Search a page, a name or a number...")}
               className="h-10 w-full rounded-lg border border-input bg-background pl-10 pr-4 text-sm text-foreground focus:border-ring focus:outline-none"
             />
           </div>

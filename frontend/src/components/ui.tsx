@@ -561,13 +561,14 @@ export function Badge({
   );
 }
 
-export function statusTone(status: string): "slate" | "blue" | "emerald" | "amber" | "rose" | "indigo" {
+const DONE = ["ACTIVE", "REGISTERED", "PUBLISHED", "VALIDATED", "VERIFIED", "RESOLVED", "APPLIED", "RATIFIED", "BOUND", "CONFIRMED", "SIGNED", "COMPLETED", "ENFORCED", "DELIVERED", "RELEASED", "EXECUTED", "CONNECTED", "RECONCILED", "LOADED", "PREVIEWED", "PRIMARY"];
+const WAITS = ["PENDING", "ENROLLED", "WAITING", "REVIEW_REQUIRED", "SCHEDULED", "PARTIAL", "ESCALATED", "HELD", "PLACED", "DIFFERENCES", "DEFERRED"];
+const RUNS = ["RECEIVED", "DECIDED", "RENDERED", "STAGED", "CLASSIFIED"];
+const STOPPED = ["SUSPENDED", "REVOKED", "REJECTED", "WITHDRAWN", "KEPT_HELD", "FENCED", "CRITICAL"];
+
+export function statusTone(status: string): "slate" | "blue" | "emerald" | "amber" | "rose" {
   const s = status.toUpperCase();
-  if (["PAID", "DELIVERED", "APPROVED", "COMPLETED", "RECEIVED", "READY_FOR_PICKUP", "PASS", "POSTED"].includes(s)) return "emerald";
-  if (["IN_PROGRESS", "CONFIRMED", "CHECKED_IN", "SENT", "CONVERTED"].includes(s)) return "blue";
-  if (["WAITING_FOR_PARTS", "PENDING_APPROVAL", "PARTIAL", "PARTIAL_RECEIVED", "ON_HOLD", "QUALITY_INSPECTION", "ATTENTION", "PENDING_SUPERVISOR_APPROVAL"].includes(s)) return "amber";
-  if (["CANCELLED", "REJECTED", "OVERDUE", "UNPAID", "NO_SHOW", "FAIL"].includes(s)) return "rose";
-  return "slate";
+  return DONE.includes(s) ? "emerald" : WAITS.includes(s) ? "amber" : RUNS.includes(s) ? "blue" : STOPPED.includes(s) ? "rose" : "slate";
 }
 
 export function Modal({
@@ -595,14 +596,14 @@ export function Modal({
   if (!open) return null;
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-sm">
-      <div className={cn("w-full rounded-xl border border-border bg-card text-card-foreground shadow-xl max-h-[90vh] flex flex-col overflow-hidden", maxWidth)}>
+      <div role="dialog" aria-modal="true" aria-label={tr(title)} className={cn("w-full rounded-xl border border-border bg-card text-card-foreground shadow-xl max-h-[90vh] flex flex-col overflow-hidden", maxWidth)}>
         <div className="flex items-center justify-between border-b border-border bg-muted/50 px-6 py-4">
           <h3 className="text-lg font-semibold khmer-safe">{tr(title)}</h3>
           <Tooltip content={tr("Close (Esc)")} side="left">
             <button
               type="button"
               onClick={onClose}
-              aria-label="Close"
+              aria-label={tr("Close")}
               className="grid size-8 cursor-pointer place-items-center rounded-lg border border-border bg-card text-muted-foreground shadow-sm transition-colors hover:bg-accent hover:text-foreground"
             >
               <X className="size-4" />
@@ -821,8 +822,7 @@ export function PaginationBar({
                   aria-label={tr("Rows per page")}
                   value={String(pageSize)}
                   onChange={(e) => {
-                    onPageSizeChange(Number(e.target.value));
-                    onPageChange(1);
+                    onPageSizeChange(Number(e.target.value)); // whoever keeps the page number starts at 1 again
                   }}
                 >
                   {[10, 25, 50].map((s) => (
@@ -844,7 +844,7 @@ export function PaginationBar({
               type="button"
               disabled={page <= 1}
               onClick={() => onPageChange(page - 1)}
-              aria-label="Previous page"
+              aria-label={tr("Previous page")}
               className="grid size-7 cursor-pointer place-items-center rounded-md border border-input bg-background text-foreground shadow-sm transition-colors hover:bg-accent hover:border-primary/40 disabled:pointer-events-none disabled:opacity-45"
             >
               <ChevronLeft className="size-3.5" />
@@ -855,13 +855,96 @@ export function PaginationBar({
               type="button"
               disabled={page >= totalPages}
               onClick={() => onPageChange(page + 1)}
-              aria-label="Next page"
+              aria-label={tr("Next page")}
               className="grid size-7 cursor-pointer place-items-center rounded-md border border-input bg-background text-foreground shadow-sm transition-colors hover:bg-accent hover:border-primary/40 disabled:pointer-events-none disabled:opacity-45"
             >
               <ChevronRight className="size-3.5" />
             </button>
           </Tooltip>
         </div>
+      </div>
+    </div>
+  );
+}
+
+export function Textarea({ className, placeholder, ...props }: React.ComponentProps<"textarea">) {
+  const { tr } = useAuth();
+  return (
+    <textarea
+      placeholder={placeholder ? tr(placeholder) : undefined}
+      rows={3}
+      className={cn(
+        "w-full min-w-0 rounded-lg border border-input bg-card px-3 py-2 text-sm text-foreground shadow-sm transition-colors placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/25 focus-visible:outline-none disabled:opacity-50 khmer-safe",
+        className
+      )}
+      {...props}
+    />
+  );
+}
+
+/** Label, input, help and the message of the server for one field. */
+export function Field({ label, required = false, help, error, htmlFor, className, children }: { label: string; required?: boolean; help?: string; error?: string; htmlFor?: string; className?: string; children: React.ReactNode }) {
+  const { tr } = useAuth();
+  return (
+    <div className={cn("min-w-0", className)}>
+      <label htmlFor={htmlFor} className="mb-1 block text-xs font-medium text-muted-foreground khmer-safe">
+        {tr(label)}
+        {required && <span className="text-danger"> *</span>}
+      </label>
+      {children}
+      {help && <p className="mt-1 text-xs text-muted-foreground khmer-safe">{tr(help)}</p>}
+      {error && <p className="mt-1 text-xs font-medium text-danger khmer-safe">{error}</p>}
+    </div>
+  );
+}
+
+export function Notice({ tone = "info", className, children }: { tone?: "info" | "success" | "warning" | "danger"; className?: string; children: React.ReactNode }) {
+  const tones = {
+    info: "border-info/25 bg-info-soft text-info",
+    success: "border-success/25 bg-success-soft text-success",
+    warning: "border-warning/30 bg-warning-soft text-warning",
+    danger: "border-danger/25 bg-danger-soft text-danger",
+  };
+  return (
+    <div role={tone === "danger" ? "alert" : "status"} className={cn("rounded-lg border px-3.5 py-2.5 text-sm break-words khmer-safe", tones[tone], className)}>
+      {children}
+    </div>
+  );
+}
+
+/** Detail panel at the side of a list. Takes the focus when it opens and gives it back when it closes. */
+export function Drawer({ open, onClose, title, badge, footer, children }: { open: boolean; onClose: () => void; title: string; badge?: React.ReactNode; footer?: React.ReactNode; children: React.ReactNode }) {
+  const { tr } = useAuth();
+  const panel = useRef<HTMLDivElement | null>(null);
+  useEffect(() => {
+    if (!open) return;
+    const before = document.activeElement as HTMLElement | null;
+    panel.current?.focus();
+    return () => before?.focus?.();
+  }, [open]);
+  if (!open) return null;
+  return (
+    <div className="fixed inset-0 z-40 flex justify-end bg-black/40" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
+      <div
+        ref={panel}
+        role="dialog"
+        aria-modal="true"
+        aria-label={title}
+        tabIndex={-1}
+        onKeyDown={(e) => e.key === "Escape" && onClose()}
+        className="flex h-dvh w-full max-w-2xl flex-col border-l border-border bg-card text-card-foreground shadow-2xl outline-none"
+      >
+        <div className="flex items-start justify-between gap-3 border-b border-border bg-muted/50 px-5 py-4">
+          <div className="min-w-0">
+            <h2 className="text-lg font-semibold break-words khmer-safe">{title}</h2>
+            {badge && <div className="mt-1">{badge}</div>}
+          </div>
+          <button type="button" onClick={onClose} aria-label={tr("Close")} data-tip={tr("Close (Esc)")} data-tip-side="left" className="grid size-8 shrink-0 cursor-pointer place-items-center rounded-lg border border-border bg-card text-muted-foreground shadow-sm transition-colors hover:bg-accent hover:text-foreground">
+            <X className="size-4" />
+          </button>
+        </div>
+        <div className="scrollbar-thin flex-1 space-y-5 overflow-y-auto p-5">{children}</div>
+        {footer && <div className="flex flex-wrap justify-end gap-2 border-t border-border bg-muted/30 px-5 py-3">{footer}</div>}
       </div>
     </div>
   );

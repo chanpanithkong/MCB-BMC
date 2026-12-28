@@ -2,10 +2,10 @@
 
 import React, { useEffect, useState } from "react";
 import Link from "next/link";
-import { Building2, ShieldCheck, LockKeyhole, Calculator, Boxes, ScrollText, Loader2 } from "lucide-react";
+import { Building2, Globe, KeyRound, Loader2, LockKeyhole, Scale, ScrollText, ShieldCheck } from "lucide-react";
 import { LanguageMenu } from "@/components/language-menu";
-import { useAuth } from "@/components/auth-provider";
-import { Button, Input } from "@/components/ui";
+import { type NextStep, useAuth } from "@/components/auth-provider";
+import { Button, Input, Notice } from "@/components/ui";
 import { apiFetch } from "@/lib/api";
 
 /** Only a test system (ALLOW_DEMO_LOGINS=true) sends these; the list is SEED_USERS in backend app/services/seed.py. */
@@ -17,29 +17,29 @@ interface DemoAccount {
   name_km?: string;
 }
 
-// Feature highlights on the login hero — rewrite from the SRS "Product Functions Summary" (Section 6.2).
 const FEATURES = [
-  { icon: ShieldCheck, title: "Role-based access control", text: "Every module and action is permission-checked on the server, with an immutable audit trail." },
-  { icon: Calculator, title: "Accurate money handling", text: "Decimal arithmetic for every amount, with optional USD / KHR dual currency." },
-  { icon: Boxes, title: "Bilingual English / Khmer", text: "Every screen, error message and document is available in both languages." },
-  { icon: ScrollText, title: "PDF & Excel exports", text: "Printable documents and spreadsheet exports for every list and report." },
+  { icon: Scale, title: "Rules with dates", text: "Every licence follows the policy version that was in force, and old cases keep theirs." },
+  { icon: ShieldCheck, title: "Two people for every approval", text: "Nobody approves their own work. Approvals ask for a second factor." },
+  { icon: ScrollText, title: "A record nobody can change", text: "Each step is chained to the one before, so a missing or altered entry is found." },
+  { icon: Globe, title: "Khmer and English", text: "Every screen and message in both languages, with names in their own script." },
 ];
 
 export default function LoginPage() {
-  const { login, replaceTemporaryPassword, tr, lang } = useAuth();
+  const { login, signInStep, tr, lang } = useAuth();
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
   const [totpCode, setTotpCode] = useState("");
-  const [mfaRequired, setMfaRequired] = useState(false);
-  const [changeToken, setChangeToken] = useState("");
+  const [step, setStep] = useState<NextStep>({ need: "nothing" });
   const [newPassword, setNewPassword] = useState("");
   const [repeated, setRepeated] = useState("");
   const [demo, setDemo] = useState<DemoAccount[]>([]);
+  const [providers, setProviders] = useState<{ id: string; name: string; authority: string }[]>([]);
   const [error, setError] = useState("");
   const [submitting, setSubmitting] = useState(false);
 
   useEffect(() => {
     apiFetch<DemoAccount[]>("/auth/demo-accounts").then(setDemo).catch(() => {});
+    apiFetch<{ id: string; name: string; authority: string }[]>("/auth/sso/providers").then(setProviders).catch(() => {});
   }, []);
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -47,20 +47,37 @@ export default function LoginPage() {
     setError("");
     setSubmitting(true);
     try {
-      if (changeToken) {
+      if (step.need === "password") {
         if (newPassword !== repeated) setError(tr("The two passwords are not the same."));
-        else await replaceTemporaryPassword(changeToken, newPassword);
-        return;
+        else setStep(await signInStep("/auth/login/new-password", { change_token: step.changeToken, new_password: newPassword }));
+      } else if (step.need === "enrolment") {
+        setStep(await signInStep("/auth/login/enrol", { setup_token: step.setupToken, code: totpCode }));
+      } else {
+        setStep(await login(username, password, step.need === "code" ? totpCode : undefined));
       }
-      const next = await login(username, password, mfaRequired ? totpCode : undefined);
-      if (next.need === "code") setMfaRequired(true);
-      if (next.need === "password") setChangeToken(next.changeToken);
+      setTotpCode("");
     } catch (err: unknown) {
-      setError(err instanceof Error ? err.message : "Sign in failed");
+      setError(err instanceof Error ? err.message : tr("Sign in failed"));
     } finally {
       setSubmitting(false);
     }
   };
+
+  const single = async (id: string) => {
+    setError("");
+    try {
+      window.location.href = (await apiFetch<{ url: string }>(`/auth/sso/${id}/start`, { method: "POST" })).url;
+    } catch (err) {
+      setError(err instanceof Error ? err.message : tr("Sign in failed"));
+    }
+  };
+
+  const codeInput = (
+    <div className="grid gap-1.5">
+      <label htmlFor="code" className="text-sm font-medium khmer-safe">{tr("Authenticator Code (6 digits)")}</label>
+      <Input id="code" autoFocus className="h-10 font-mono tracking-widest" inputMode="numeric" autoComplete="one-time-code" maxLength={6} placeholder="123456" value={totpCode} onChange={(e) => setTotpCode(e.target.value)} required />
+    </div>
+  );
 
   return (
     <div className="grid min-h-screen bg-background lg:grid-cols-[1.1fr_1fr]">
@@ -98,9 +115,6 @@ export default function LoginPage() {
             ))}
           </ul>
         </div>
-        <p className="relative mt-12 text-xs text-white/45 khmer-safe">
-          {tr("Based on MBL SRS")}
-        </p>
       </aside>
 
       <main className="flex items-center justify-center p-6 sm:p-12">
@@ -123,7 +137,7 @@ export default function LoginPage() {
                 {error}
               </div>
             )}
-            {changeToken ? (
+            {step.need === "password" ? (
               <>
                 <p className="rounded-lg bg-muted px-3.5 py-2.5 text-sm khmer-safe">
                   {tr("You signed in with a temporary password. Choose your own to go on: at least 8 characters with a capital letter, a small letter, a digit and a sign.")}
@@ -137,11 +151,22 @@ export default function LoginPage() {
                   <Input id="repeat-password" className="h-10" type="password" autoComplete="new-password" value={repeated} onChange={(e) => setRepeated(e.target.value)} required />
                 </div>
               </>
+            ) : step.need === "enrolment" ? (
+              <>
+                <Notice>{tr("Connect an authenticator app once: scan the picture with Google Authenticator, Microsoft Authenticator or another app, then type the code it shows.")}</Notice>
+                {/* SVG made by our own server from the secret, no text of other people in it */}
+                <div className="mx-auto w-48 rounded-xl border border-border bg-white p-3 [&_svg]:h-auto [&_svg]:w-full" dangerouslySetInnerHTML={{ __html: step.qr }} />
+                <p className="text-xs text-muted-foreground khmer-safe">{tr("Cannot scan? Type this key into the app:")} <code className="break-all text-foreground select-all">{step.secret}</code></p>
+                {codeInput}
+              </>
+            ) : step.need === "activation" ? (
+              <Notice tone="success">{tr("Your authenticator is connected. An administrator now checks and activates your account; then you can sign in.")}</Notice>
             ) : (
               <>
                 <div className="grid gap-1.5">
-                  <label className="text-sm font-medium khmer-safe">{tr("Username")}</label>
+                  <label htmlFor="username" className="text-sm font-medium khmer-safe">{tr("Username")}</label>
                   <Input
+                    id="username"
                     className="h-10"
                     autoComplete="username"
                     autoFocus
@@ -152,12 +177,13 @@ export default function LoginPage() {
                 </div>
                 <div className="grid gap-1.5">
                   <div className="flex items-center justify-between">
-                    <label className="text-sm font-medium khmer-safe">{tr("Password")}</label>
+                    <label htmlFor="password" className="text-sm font-medium khmer-safe">{tr("Password")}</label>
                     <Link href="/reset-password" className="text-xs font-medium text-primary hover:underline khmer-safe">
                       {tr("Forgot password?")}
                     </Link>
                   </div>
                   <Input
+                    id="password"
                     className="h-10"
                     type="password"
                     autoComplete="current-password"
@@ -166,29 +192,30 @@ export default function LoginPage() {
                     required
                   />
                 </div>
-                {mfaRequired && (
-                  <div className="grid gap-1.5">
-                    <label className="text-sm font-medium khmer-safe">{tr("Authenticator Code (6 digits)")}</label>
-                    <Input
-                      className="h-10 font-mono tracking-widest"
-                      inputMode="numeric"
-                      maxLength={6}
-                      placeholder="123456"
-                      value={totpCode}
-                      onChange={(e) => setTotpCode(e.target.value)}
-                      required
-                    />
-                  </div>
-                )}
+                {step.need === "code" && codeInput}
               </>
             )}
-            <Button type="submit" className="h-10 w-full khmer-safe" disabled={submitting}>
-              {submitting ? <Loader2 className="size-4 animate-spin" /> : <LockKeyhole className="size-4" />}
-              {tr(changeToken ? "Save and sign in" : "Sign in")}
-            </Button>
+            {step.need === "activation" ? (
+              <Button type="button" variant="outline" className="h-10 w-full" onClick={() => setStep({ need: "nothing" })}>{tr("Back to Sign In")}</Button>
+            ) : (
+              <Button type="submit" className="h-10 w-full khmer-safe" disabled={submitting}>
+                {submitting ? <Loader2 className="size-4 animate-spin" /> : <LockKeyhole className="size-4" />}
+                {tr(step.need === "password" ? "Save and sign in" : step.need === "enrolment" ? "Connect" : "Sign in")}
+              </Button>
+            )}
           </form>
 
-          {demo.length > 0 && !changeToken && (
+          {providers.length > 0 && step.need === "nothing" && (
+            <div className="mt-4 space-y-2">
+              {providers.map((p) => (
+                <Button key={p.id} type="button" variant="outline" className="h-10 w-full" onClick={() => single(p.id)}>
+                  <KeyRound className="size-4" /> <span className="truncate khmer-safe">{tr("Sign in with {name}", { name: `${p.name} · ${p.authority}` })}</span>
+                </Button>
+              ))}
+            </div>
+          )}
+
+          {demo.length > 0 && step.need === "nothing" && (
             <div className="mt-6 border-t border-border pt-4">
               <p className="mb-2.5 text-xs font-semibold text-muted-foreground khmer-safe">{tr("Test system: choose a demo account")}</p>
               <div className="grid grid-cols-2 gap-1.5">

@@ -60,4 +60,4 @@ def conflict(code: str, message: str, message_km: Optional[str] = None, details:
 
 
 def unprocessable(code: str, message: str, message_km: Optional[str] = None, details: Optional[List[Dict[str, Any]]] = None) -> AppException:
-    return AppException(status.HTTP_422_UNPROCESSABLE_ENTITY, code, message, message_km, details)
+    return AppException(status.HTTP_422_UNPROCESSABLE_CONTENT, code, message, message_km, details)

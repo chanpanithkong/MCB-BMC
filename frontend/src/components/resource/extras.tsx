@@ -1,0 +1,278 @@
+"use client";
+
+import React, { useEffect, useState } from "react";
+import { Calculator, CircleHelp, Download, FileText, ListChecks, Loader2, Upload } from "lucide-react";
+import { useAuth } from "@/components/auth-provider";
+import { AnyValue, Facts, nameOf, RowsTable } from "@/components/resource/facts";
+import { RefPicker } from "@/components/resource/ref-picker";
+import { Button, Field, Input, Modal, Notice, Textarea } from "@/components/ui";
+import { ApiError, apiFetch, downloadFile, fetchBlob } from "@/lib/api";
+import { fromLocalInput, toLocalInput } from "@/lib/i18n";
+import type { Row } from "@/lib/resources";
+
+/** A small window with a form on top and the answer of the server below it. */
+function Tool({ title, icon, button, submit, onRun, children, variant = "outline" }: { title: string; icon: React.ReactNode; button: string; submit: string; onRun: () => Promise<React.ReactNode>; children: React.ReactNode; variant?: "outline" | "primary" }) {
+  const { tr } = useAuth();
+  const [open, setOpen] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<ApiError | null>(null);
+  const [answer, setAnswer] = useState<React.ReactNode>(null);
+  const run = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setBusy(true);
+    setError(null);
+    setAnswer(null);
+    try {
+      setAnswer(await onRun());
+    } catch (err) {
+      setError(err instanceof ApiError ? err : new ApiError(0, "ERR", String(err)));
+    } finally {
+      setBusy(false);
+    }
+  };
+  const details = error?.details as Record<string, unknown> | Record<string, unknown>[] | undefined;
+  return (
+    <>
+      <Button type="button" variant={variant} onClick={() => { setAnswer(null); setError(null); setOpen(true); }}>{icon} {tr(button)}</Button>
+      <Modal open={open} onClose={() => setOpen(false)} title={title} maxWidth="max-w-xl">
+        <form onSubmit={run} className="space-y-4">
+          {children}
+          {error && (
+            <Notice tone="danger" className="space-y-2">
+              <p>{error.message}</p>
+              {details && (Array.isArray(details) ? details.length > 0 && !("message_en" in details[0]) && Object.keys(details[0]).length > 1 && <RowsTable rows={details.slice(0, 50)} /> : <Facts data={details} />)}
+            </Notice>
+          )}
+          {answer}
+          <div className="flex justify-end gap-2 border-t border-border pt-4">
+            <Button type="button" variant="outline" onClick={() => setOpen(false)}>{tr("Close")}</Button>
+            <Button type="submit" disabled={busy}>{busy && <Loader2 className="size-4 animate-spin" />} {tr(submit)}</Button>
+          </div>
+        </form>
+      </Modal>
+    </>
+  );
+}
+
+function BatchUpload({ onChanged }: { onChanged: () => void }) {
+  const { tr } = useAuth();
+  const [file, setFile] = useState<File | null>(null);
+  const [taken, setTaken] = useState("");
+  const send = async () => {
+    const form = new FormData();
+    form.append("file", file as File);
+    form.append("captured_at", fromLocalInput(taken));
+    const batch = await apiFetch<{ existing: boolean; file_digest: string }>("/batches/upload", { method: "POST", body: form });
+    onChanged();
+    return (
+      <Notice tone={batch.existing ? "warning" : "success"}>
+        {tr(batch.existing ? "This snapshot is here already. No second batch was made." : "The snapshot is saved. Open it and press Stage.")}
+        <span className="mt-1 block font-mono text-xs break-all">SHA-256 {batch.file_digest}</span>
+      </Notice>
+    );
+  };
+  return (
+    <Tool title="Upload a snapshot of the old database" button="Upload snapshot" submit="Upload" icon={<Upload className="size-4" />} variant="primary" onRun={send}>
+      <p className="text-sm text-muted-foreground khmer-safe">{tr("Upload a copy of the Access file (.mdb or .accdb). It is only read; the original is never changed.")}</p>
+      <Field label="File" required htmlFor="batch-file"><Input id="batch-file" type="file" accept=".mdb,.accdb,.zip,.json" className="h-auto py-2" onChange={(e) => setFile(e.target.files?.[0] ?? null)} required /></Field>
+      <Field label="Copy made at" required htmlFor="batch-time"><Input id="batch-time" type="datetime-local" value={taken} onChange={(e) => setTaken(e.target.value)} required /></Field>
+    </Tool>
+  );
+}
+
+function PlaceFiles({ onChanged }: { onChanged: () => void }) {
+  const { tr, can } = useAuth();
+  const [file, setFile] = useState<File | null>(null);
+  const [error, setError] = useState("");
+  const read = async () => {
+    const form = new FormData();
+    form.append("file", file as File);
+    const done = await apiFetch<Record<string, unknown>>("/geography/import", { method: "POST", body: form });
+    onChanged();
+    return <Notice tone="success"><Facts data={done} /></Notice>;
+  };
+  return (
+    <>
+      <Button variant="outline" onClick={() => downloadFile("/geography/export", "places.xlsx").then(() => setError(""), (e) => setError(e.message))}><Download className="size-4" /> {tr("Excel")}</Button>
+      {error && <span className="text-xs text-danger khmer-safe">{error}</span>}
+      {can("geo", "manage") && (
+        <Tool title="Read places from Excel" button="Read from Excel" submit="Read file" icon={<Upload className="size-4" />} onRun={read}>
+          <p className="text-sm text-muted-foreground khmer-safe">{tr("Use the layout of the Excel export. New places come in as drafts; places that are here already stay as they are. One wrong line stops the whole file.")}</p>
+          <Field label="File" required htmlFor="places-file"><Input id="places-file" type="file" accept=".xlsx" className="h-auto py-2" onChange={(e) => setFile(e.target.files?.[0] ?? null)} required /></Field>
+        </Tool>
+      )}
+    </>
+  );
+}
+
+function OfficeField({ value, onChange }: { value: string; onChange: (v: string) => void }) {
+  const { tr } = useAuth();
+  return <Field label="Jurisdiction" required><RefPicker path="jurisdictions" ariaLabel={tr("Jurisdiction")} value={value} onChange={(v) => onChange(v)} /></Field>;
+}
+
+function PolicyFinder() {
+  const [office, setOffice] = useState("");
+  const [scope, setScope] = useState("MONEY_CHANGER");
+  const [at, setAt] = useState(() => toLocalInput(new Date().toISOString()));
+  const find = async () => <Facts data={await apiFetch<Record<string, unknown>>(`/policy-versions/resolve?${new URLSearchParams({ jurisdiction_id: office, licence_scope: scope, at: fromLocalInput(at) })}`)} />;
+  return (
+    <Tool title="Which policy applies at a moment?" button="Which policy applies?" submit="Find" icon={<CircleHelp className="size-4" />} onRun={find}>
+      <OfficeField value={office} onChange={setOffice} />
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+        <Field label="Licence scope" required htmlFor="scope"><Input id="scope" value={scope} onChange={(e) => setScope(e.target.value)} required /></Field>
+        <Field label="Moment" required htmlFor="moment"><Input id="moment" type="datetime-local" value={at} onChange={(e) => setAt(e.target.value)} required /></Field>
+      </div>
+    </Tool>
+  );
+}
+
+function Totals() {
+  const { tr } = useAuth();
+  const [text, setText] = useState("");
+  const add = async () => {
+    const done = await apiFetch<{ rows: Record<string, unknown>[]; totals: Record<string, string> }>("/currency-rules/totals", { method: "POST", body: JSON.stringify({ amounts: text.split("\n").map((t) => t.trim()).filter(Boolean) }) });
+    return (
+      <div className="space-y-3">
+        <RowsTable rows={done.rows} />
+        <h3 className="text-sm font-semibold khmer-safe">{tr("One total per currency")}</h3>
+        <Facts data={done.totals} raw />
+      </div>
+    );
+  };
+  return (
+    <Tool title="Add up amounts" button="Add up amounts" submit="Add up" icon={<Calculator className="size-4" />} onRun={add}>
+      <Field label="Amounts" required help="One per line with its currency, such as 10.13 USD. Different currencies are never added together." htmlFor="amounts">
+        <Textarea id="amounts" rows={5} value={text} onChange={(e) => setText(e.target.value)} required />
+      </Field>
+    </Tool>
+  );
+}
+
+function ReleaseCheck() {
+  const { tr } = useAuth();
+  const [office, setOffice] = useState("");
+  const [form, setForm] = useState("LICENCE_LETTER");
+  const check = async () => {
+    await apiFetch("/template-reviews/release-check", { method: "POST", body: JSON.stringify({ jurisdiction_id: office, form_kind: form }) });
+    return <Notice tone="success">{tr("Every required proof is signed. This document may be released.")}</Notice>;
+  };
+  return (
+    <Tool title="May this document be released?" button="Check release" submit="Check" icon={<ListChecks className="size-4" />} onRun={check}>
+      <OfficeField value={office} onChange={setOffice} />
+      <Field label="Document" required help="Form kind of the template, such as LICENCE_LETTER" htmlFor="form-kind"><Input id="form-kind" value={form} onChange={(e) => setForm(e.target.value)} required /></Field>
+    </Tool>
+  );
+}
+
+function IntakeFields() {
+  const { tr } = useAuth();
+  const [office, setOffice] = useState("");
+  const show = async () => {
+    const { fields } = await apiFetch<{ fields: Record<string, unknown>[] }>(`/data-policies/intake-schema?jurisdiction_id=${office}`);
+    return fields.length ? <RowsTable rows={fields} /> : <Notice tone="warning">{tr("No published policy yet, so intake may ask for nothing.")}</Notice>;
+  };
+  return (
+    <Tool title="What may intake ask for?" button="Approved fields" submit="Show" icon={<ListChecks className="size-4" />} onRun={show}>
+      <OfficeField value={office} onChange={setOffice} />
+    </Tool>
+  );
+}
+
+function WriterState() {
+  const { tr } = useAuth();
+  const [state, setState] = useState<{ can_issue: boolean; reason: string | null } | null>(null);
+  useEffect(() => {
+    apiFetch<{ can_issue: boolean; reason: string | null }>("/service-sites/writer").then(setState).catch(() => undefined);
+  }, []);
+  if (!state) return null;
+  return <Notice tone={state.can_issue ? "success" : "warning"} className="py-1.5 text-xs">{state.can_issue ? tr("This installation may issue letters.") : `${tr("This installation may not issue letters now.")} ${state.reason ? tr(state.reason) : ""}`}</Notice>;
+}
+
+/** Buttons that only one list has. */
+export function ToolbarExtras({ path, onChanged }: { path: string; onChanged: () => void }) {
+  const { can } = useAuth();
+  if (path === "batches") return can(path, "create") ? <BatchUpload onChanged={onChanged} /> : null;
+  if (["provinces", "districts", "communes", "villages"].includes(path)) return <PlaceFiles onChanged={onChanged} />;
+  if (path === "policy-versions") return <PolicyFinder />;
+  if (path === "currency-rules") return <Totals />;
+  if (path === "template-reviews") return can("jurisdictions") ? <ReleaseCheck /> : null;
+  if (path === "data-policies") return <IntakeFields />;
+  if (path === "service-sites") return <WriterState />;
+  return null;
+}
+
+function ProofButton({ id }: { id: string }) {
+  const { tr } = useAuth();
+  const [url, setUrl] = useState("");
+  const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
+  useEffect(() => () => { if (url) URL.revokeObjectURL(url); }, [url]);
+  const show = async () => {
+    setBusy(true);
+    setError("");
+    try {
+      setUrl(URL.createObjectURL(await fetchBlob(`/template-reviews/${id}/proof`)));
+    } catch (e) {
+      setError(e instanceof Error ? e.message : String(e));
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <section className="space-y-3 border-t border-border pt-4">
+      <h3 className="text-sm font-semibold khmer-safe">{tr("Proof with the longest name and address")}</h3>
+      {error && <Notice tone="danger">{error}</Notice>}
+      {url ? (
+        <>
+          <iframe src={url} title={tr("Proof")} className="h-[70vh] w-full rounded-lg border border-border" />
+          <a href={url} download={`proof_${id.slice(0, 8)}.pdf`} className="inline-flex items-center gap-1.5 text-sm font-medium text-primary hover:underline khmer-safe"><Download className="size-4" /> {tr("Save the PDF")}</a>
+          <p className="text-xs text-muted-foreground khmer-safe">{tr("Print at 100% to judge the real size.")}</p>
+        </>
+      ) : (
+        <Button variant="outline" onClick={show} disabled={busy}>{busy ? <Loader2 className="size-4 animate-spin" /> : <FileText className="size-4" />} {tr("Show the proof")}</Button>
+      )}
+    </section>
+  );
+}
+
+/** Old and new obligations of a policy next to each other (UI-JUR-02). */
+function PolicyChanges({ row }: { row: Row }) {
+  const { tr } = useAuth();
+  const extra = row.extra as { previous_version: number | null; changes: { class_code: string; field: string; old: unknown; new: unknown }[]; conflicts: number[] } | undefined;
+  if (!extra) return null;
+  return (
+    <section className="space-y-3 border-t border-border pt-4">
+      <h3 className="text-sm font-semibold khmer-safe">{extra.previous_version ? tr("Compared with version {n}", { n: extra.previous_version }) : tr("First version: nothing to compare with")}</h3>
+      {extra.conflicts.length > 0 && <Notice tone="warning">{tr("The period overlaps with ratified version {n}.", { n: extra.conflicts.join(", ") })}</Notice>}
+      {extra.changes.length === 0 ? (
+        <p className="text-sm text-muted-foreground khmer-safe">{tr("No obligation changes.")}</p>
+      ) : (
+        <div className="scrollbar-thin overflow-x-auto rounded-lg border border-border">
+          <table className="w-full text-left text-xs">
+            <thead className="bg-muted/50 text-muted-foreground">
+              <tr>{["Class", "Obligation", "Old", "New"].map((h) => <th key={h} className="px-2.5 py-2 font-semibold khmer-safe">{tr(h)}</th>)}</tr>
+            </thead>
+            <tbody className="divide-y divide-border">
+              {extra.changes.map((c) => (
+                // Every changed line can be reached with Tab, so a screen reader reads the old value before the new one
+                <tr key={`${c.class_code}-${c.field}`} tabIndex={0} className="align-top focus-visible:bg-accent focus-visible:outline-none">
+                  <td className="px-2.5 py-2 font-medium">{c.class_code}</td>
+                  <td className="px-2.5 py-2 khmer-safe">{tr(nameOf(c.field))}</td>
+                  <td className="px-2.5 py-2 text-muted-foreground"><AnyValue value={c.old} /></td>
+                  <td className="px-2.5 py-2"><AnyValue value={c.new} /></td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </section>
+  );
+}
+
+/** Parts of the detail panel that only one kind of record has. */
+export function RecordExtras({ path, row }: { path: string; row: Row }) {
+  if (path === "template-reviews") return <ProofButton key={row.row_version} id={row.id} />;
+  if (path === "policy-versions") return <PolicyChanges row={row} />;
+  return null;
+}

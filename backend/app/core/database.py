@@ -40,7 +40,9 @@ class Base(DeclarativeBase):
 
 
 async def get_db() -> AsyncGenerator[AsyncSession, None]:
+    """Session of a request. It reads nothing of any authority until core/deps.py has checked who is asking."""
     async with AsyncSessionLocal() as session:
+        session.info["scope"] = "none"
         try:
             yield session
         finally:
