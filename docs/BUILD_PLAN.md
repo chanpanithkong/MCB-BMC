@@ -13,10 +13,10 @@ Inside a phase build master-data modules before transactional ones.
 - [x] **M15 Privacy and data governance** — depends on: JUR, IAM; type: Core; brief: `docs/srs/modules/M15-*.md`
 - [x] **M16 Enterprise operations** — depends on: JUR, IAM; type: Core; brief: `docs/srs/modules/M16-*.md`
 
-## Phase 2
-- [ ] **M03 Applicant register** — depends on: GEO; type: Core; brief: `docs/srs/modules/M03-*.md`
-- [ ] **M04 Business premises** — depends on: CUS; type: Core; brief: `docs/srs/modules/M04-*.md`
-- [ ] **M05 Application intake** — depends on: SIT; type: Core; brief: `docs/srs/modules/M05-*.md`
+## Phase 2 (built)
+- [x] **M03 Applicant register** — depends on: GEO; type: Core; brief: `docs/srs/modules/M03-*.md`
+- [x] **M04 Business premises** — depends on: CUS; type: Core; brief: `docs/srs/modules/M04-*.md`
+- [x] **M05 Application intake** — depends on: SIT; type: Core; brief: `docs/srs/modules/M05-*.md`
 
 ## Phase 3
 - [ ] **M06 Case review** — depends on: APP; type: Core; brief: `docs/srs/modules/M06-*.md`

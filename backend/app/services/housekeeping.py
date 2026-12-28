@@ -51,7 +51,7 @@ async def scan_waiting_files(db) -> int:
         if result == attachments.INFECTED:
             await delete_object(row.object_key, row.storage)
             row.object_key, row.state, row.reject_reason = "", "REJECTED", f"Malware: {note}"
-            await notify(db, title="A file with malware was refused", message=f"{note}. Application {str(row.application_id)[:8]}.", severity="WARNING", role_code="OPERATIONS_LEAD", category="incident")
+            await notify(db, title="A file with malware was refused", message=f"{note} · #{str(row.application_id)[:8]}", severity="WARNING", role_code="OPERATIONS_LEAD", category="incident")
         await emit_event(db, "evidence.scanned", f"evidence:{row.id}", "system", {"scan_result": result})
     return done
 

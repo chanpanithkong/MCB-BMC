@@ -1,8 +1,8 @@
 # Money Changer Business Licensing System (MBL)
 
-Implementation of **MBL SRS**, phase 1: staff access, administrative geography, Access migration, oversight and retention,
-jurisdiction policies, languages and formats, privacy, enterprise operations. **No licence can be issued yet**: applicants, intake,
-review and letters are phases 2 and 3. Built from the SRS with the `srs-app-builder` skill; see
+Implementation of **MBL SRS**, phases 1 and 2: staff access, administrative geography, Access migration, oversight and retention,
+jurisdiction policies, languages and formats, privacy, enterprise operations, applicant register, business premises and
+application intake. **No licence can be issued yet**: review and letters are phase 3. Built from the SRS with the `srs-app-builder` skill; see
 `docs/TRACEABILITY.md` for the requirement → code → test map and `docs/BUILD_PLAN.md` for delivery phases.
 
 ## Architecture
@@ -10,6 +10,7 @@ review and letters are phases 2 and 3. Built from the SRS with the `srs-app-buil
 - **Backend (`backend/`)**: FastAPI, async SQLAlchemy 2.0, Pydantic v2, Argon2id, authenticator app and single sign-on, sessions, rights per role and record type. `services/engine.py` turns the definitions in `resources/` into endpoints; after a change run `python -m app.export_resources`, which writes the definitions for the screens, PDF (fpdf2) & Excel (openpyxl) exports.
 - **Database**: PostgreSQL 16 in Docker/production, with row-level security: the `prepare` container makes the tables as the owner, and the application runs as a role that sees one authority and cannot change a recorded event; SQLite for zero-config local development and tests.
 - **Storage & edge**: MinIO (S3-compatible) object storage with local-disk fallback, Nginx reverse proxy with https and rate limits. Nginx is the only entrance; no other container is open to the network.
+- **Malware scanner**: ClamAV looks at every file that is handed in. It needs about 1.5 GB of memory and internet access for its daily updates. Until it answers (some minutes after the first start) files wait and nobody can accept or open them.
 - **Staff alerts**: Telegram, webhook, SMS and email, set up in Settings > Messaging.
 
 ## Quick start (Docker Compose)
@@ -32,6 +33,14 @@ again when the address of the computer changes. The second one sets the password
 - Keep a copy of `.env` **apart from the backups**. Without `DATA_ENCRYPTION_KEY` the staged Access rows and the authenticator keys in a backup cannot be read.
 - Old Access database: set `ACCESS_IMPORT_ENABLED=true` in `.env`, run `docker compose up -d`, upload a copy of the file in Batches, and switch it off when the migration is signed.
 - Set `SERVICE_REGION` and `DATA_REGIONS` in `.env` when service sites and residency rules are in use.
+
+### Before the first application
+1. Operation years: make the year with its first and last day for applications, then **Open**.
+2. Requirements: make the items for new applications and for renewals (a renewal needs `PRIOR_LETTER`), then **Publish** each list.
+3. Then: applicant, company, store, application, evidence, **Submit**. The panel of each record has buttons for the next one.
+
+### Update from phase 1
+Make a backup, copy the new files over the old ones and run `ops\setup.ps1` again. It adds the new tables and columns; records stay.
 
 ### Backups
 The `pg_backup` container saves the database and the stored files every 10 minutes, keeps them for 14 days, copies them to
@@ -65,5 +74,5 @@ npm run dev          # http://localhost:3000 (proxies /api/v1 to the backend on 
 ## Demo accounts
 Published passwords: they work only with `ALLOW_DEMO_LOGINS=true`, for testing. The sign-in page lists them then.
 Sample records are loaded with them on a new database. All accounts are in `backend/app/services/seed_users.py`, for example
-`administrator`, `registrar`, `policy`, `language`, `privacy`, `operations`, `migration`, `auditor`.
+`administrator`, `registrar`, `intake`, `reviewer`, `policy`, `language`, `privacy`, `operations`, `migration`, `auditor`.
 <!-- __SEED_ACCOUNTS__ -->

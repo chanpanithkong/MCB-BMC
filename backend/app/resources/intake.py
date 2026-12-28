@@ -181,7 +181,7 @@ async def submit(ctx: Ctx, case: Application, revision: Optional[Submission] = N
     revision.decided_by, revision.decided_at = ctx.me.id, utc_now()
     case.submitted_at, case.state, case.return_reason = case.submitted_at or utc_now(), "SUBMITTED", None
     await ctx.db.flush()
-    await notify(ctx.db, title="Application submitted", message=f"{short(case.id)}, revision {revision.revision_no}, licence year {year.year_value}.", href=f"/applications?id={case.id}", role_code="REVIEWER", category="intake")
+    await notify(ctx.db, title="Application submitted", message=f"{short(case.id)} · {year.year_value} · {revision.revision_no}", href=f"/applications?id={case.id}", role_code="REVIEWER", category="intake")
     return {"revision_no": revision.revision_no, "submission": str(revision.id), "digest": revision.digest, "advice": await _advice(ctx, person, store)}
 
 

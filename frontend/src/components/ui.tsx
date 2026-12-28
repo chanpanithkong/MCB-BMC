@@ -595,7 +595,7 @@ export function Modal({
   }, [open, onClose]);
   if (!open) return null;
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-sm">
+    <div className="fixed inset-0 !m-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-sm">
       <div role="dialog" aria-modal="true" aria-label={tr(title)} className={cn("w-full rounded-xl border border-border bg-card text-card-foreground shadow-xl max-h-[90vh] flex flex-col overflow-hidden", maxWidth)}>
         <div className="flex items-center justify-between border-b border-border bg-muted/50 px-6 py-4">
           <h3 className="text-lg font-semibold khmer-safe">{tr(title)}</h3>
@@ -924,7 +924,7 @@ export function Drawer({ open, onClose, title, badge, footer, children }: { open
   }, [open]);
   if (!open) return null;
   return (
-    <div className="fixed inset-0 z-40 flex justify-end bg-black/40" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
+    <div className="fixed inset-0 !m-0 z-40 flex justify-end bg-black/40" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
       <div
         ref={panel}
         role="dialog"

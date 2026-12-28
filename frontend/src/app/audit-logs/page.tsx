@@ -1,6 +1,6 @@
 "use client";
 
-import React from "react";
+import React, { useState } from "react";
 import { ScrollText } from "lucide-react";
 import { useAuth } from "@/components/auth-provider";
 import { PagedLog } from "@/components/paged-log";
@@ -23,11 +23,12 @@ interface Log {
 function Changes({ log }: { log: Log }) {
   const { tr } = useAuth();
   const names = [...new Set([...Object.keys(log.old_values ?? {}), ...Object.keys(log.new_values ?? {})])];
+  const [open, setOpen] = useState(false);
   if (names.length === 0) return <span className="text-muted-foreground">—</span>;
   return (
-    <details className="max-w-md">
+    <details className="max-w-md" onToggle={(e) => setOpen(e.currentTarget.open)}>
       <summary className="cursor-pointer font-medium text-primary khmer-safe">{tr("{n} values", { n: names.length })}</summary>
-      <dl className="mt-1.5 space-y-1.5">
+      {open && <dl className="mt-1.5 space-y-1.5">
         {names.map((n) => (
           <div key={n}>
             <dt className="text-muted-foreground khmer-safe">{tr(nameOf(n))}</dt>
@@ -37,7 +38,7 @@ function Changes({ log }: { log: Log }) {
             </dd>
           </div>
         ))}
-      </dl>
+      </dl>}
     </details>
   );
 }

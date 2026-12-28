@@ -25,36 +25,36 @@ Update this file as each requirement is implemented. `O` (optional) requirements
 | FR-018 | M | M02 | Inspect villages | API-GEO-016, API-GEO-018 | UI-GEO-04 | AC-018 AT-018 | done | test_foundation.py (every list) |
 | FR-019 | M | M02 | Apply geo changes | API-GEO-025 | UI-GEO-05 | AC-019 AT-019 ; TS-010 | done | test_geography.py |
 | FR-020 | M | M02 | Inspect geo changes | API-GEO-021, API-GEO-023 | UI-GEO-05 | AC-020 AT-020 | done | test_foundation.py (every list) |
-| FR-021 | M | M03 | Check customers | API-CUS-005 | UI-CUS-01 | AC-021 AT-021 ; TS-011 | todo | |
-| FR-022 | M | M03 | Inspect customers | API-CUS-001, API-CUS-003 | UI-CUS-01 | AC-022 AT-022 | todo | |
-| FR-023 | M | M03 | Match identities | API-CUS-010 | UI-CUS-02 | AC-023 AT-023 ; TS-012 | todo | |
-| FR-024 | M | M03 | Inspect identities | API-CUS-006, API-CUS-008 | UI-CUS-02 | AC-024 AT-024 | todo | |
-| FR-025 | M | M03 | Confirm addresses | API-CUS-015 | UI-CUS-03 | AC-025 AT-025 ; TS-013 | todo | |
-| FR-026 | M | M03 | Inspect addresses | API-CUS-011, API-CUS-013 | UI-CUS-03 | AC-026 AT-026 | todo | |
-| FR-027 | M | M03 | Index aliases | API-CUS-020 | UI-CUS-04 | AC-027 AT-027 ; TS-014 | todo | |
-| FR-028 | M | M03 | Inspect aliases | API-CUS-016, API-CUS-018 | UI-CUS-04 | AC-028 AT-028 | todo | |
-| FR-029 | M | M03 | Resolve duplicate cases | API-CUS-025 | UI-CUS-05 | AC-029 AT-029 ; TS-015 | todo | |
-| FR-030 | M | M03 | Inspect duplicate cases | API-CUS-021, API-CUS-023 | UI-CUS-05 | AC-030 AT-030 | todo | |
-| FR-031 | M | M04 | Verify companies | API-SIT-005 | UI-SIT-01 | AC-031 AT-031 ; TS-016 | todo | |
-| FR-032 | M | M04 | Inspect companies | API-SIT-001, API-SIT-003 | UI-SIT-01 | AC-032 AT-032 | todo | |
-| FR-033 | M | M04 | Check stores | API-SIT-010 | UI-SIT-02 | AC-033 AT-033 ; TS-017 | todo | |
-| FR-034 | M | M04 | Inspect stores | API-SIT-006, API-SIT-008 | UI-SIT-02 | AC-034 AT-034 | todo | |
-| FR-035 | M | M04 | Confirm site addresses | API-SIT-015 | UI-SIT-03 | AC-035 AT-035 ; TS-018 | todo | |
-| FR-036 | M | M04 | Inspect site addresses | API-SIT-011, API-SIT-013 | UI-SIT-03 | AC-036 AT-036 | todo | |
-| FR-037 | M | M04 | Apply site changes | API-SIT-020 | UI-SIT-04 | AC-037 AT-037 ; TS-019 | todo | |
-| FR-038 | M | M04 | Inspect site changes | API-SIT-016, API-SIT-018 | UI-SIT-04 | AC-038 AT-038 | todo | |
-| FR-039 | M | M04 | Complete site checks | API-SIT-025 | UI-SIT-05 | AC-039 AT-039 ; TS-020 | todo | |
-| FR-040 | M | M04 | Inspect site checks | API-SIT-021, API-SIT-023 | UI-SIT-05 | AC-040 AT-040 | todo | |
-| FR-041 | M | M05 | Open operation years | API-APP-005 | UI-APP-01 | AC-041 AT-041 ; TS-021 | todo | |
-| FR-042 | M | M05 | Inspect operation years | API-APP-001, API-APP-003 | UI-APP-01 | AC-042 AT-042 | todo | |
-| FR-043 | M | M05 | Submit applications | API-APP-010 | UI-APP-02 | AC-043 AT-043 ; TS-022 | todo | |
-| FR-044 | M | M05 | Inspect applications | API-APP-006, API-APP-008 | UI-APP-02 | AC-044 AT-044 | todo | |
-| FR-045 | M | M05 | Publish requirements | API-APP-015 | UI-APP-03 | AC-045 AT-045 ; TS-023 | todo | |
-| FR-046 | M | M05 | Inspect requirements | API-APP-011, API-APP-013 | UI-APP-03 | AC-046 AT-046 | todo | |
-| FR-047 | M | M05 | Accept evidence | API-APP-020 | UI-APP-04 | AC-047 AT-047 ; TS-024 | todo | |
-| FR-048 | M | M05 | Inspect evidence | API-APP-016, API-APP-018 | UI-APP-04 | AC-048 AT-048 | todo | |
-| FR-049 | M | M05 | Freeze submissions | API-APP-024 | UI-APP-05 | AC-049 AT-049 ; TS-025 | todo | |
-| FR-050 | M | M05 | Inspect submissions | API-APP-021, API-APP-023 | UI-APP-05 | AC-050 AT-050 | todo | |
+| FR-021 | M | M03 | Check customers | API-CUS-005 | UI-CUS-01 | AC-021 AT-021 ; TS-011 | done | test_intake.py; No age limit; possible duplicates are named, never merged. Only fields with a published purpose (M15) can be recorded |
+| FR-022 | M | M03 | Inspect customers | API-CUS-001, API-CUS-003 | UI-CUS-01 | AC-022 AT-022 | done | test_foundation.py (every list) |
+| FR-023 | M | M03 | Match identities | API-CUS-010 | UI-CUS-02 | AC-023 AT-023 ; TS-012 | done | test_intake.py; Encrypted, compared by a keyed hash per authority, only the last three digits are shown. A hit opens a duplicate case |
+| FR-024 | M | M03 | Inspect identities | API-CUS-006, API-CUS-008 | UI-CUS-02 | AC-024 AT-024 | done | test_foundation.py (every list) |
+| FR-025 | M | M03 | Confirm addresses | API-CUS-015 | UI-CUS-03 | AC-025 AT-025 ; TS-013 | done | test_intake.py; A new address of the same kind supersedes the old one; the other kind stays |
+| FR-026 | M | M03 | Inspect addresses | API-CUS-011, API-CUS-013 | UI-CUS-03 | AC-026 AT-026 | done | test_foundation.py (every list) |
+| FR-027 | M | M03 | Index aliases | API-CUS-020 | UI-CUS-04 | AC-027 AT-027 ; TS-014 | done | test_intake.py; Searchable only after Index; never printed |
+| FR-028 | M | M03 | Inspect aliases | API-CUS-016, API-CUS-018 | UI-CUS-04 | AC-028 AT-028 | done | test_foundation.py (every list) |
+| FR-029 | M | M03 | Resolve duplicate cases | API-CUS-025 | UI-CUS-05 | AC-029 AT-029 ; TS-015 | done | test_intake.py; Decision and notes are required; other_ref is a reference to customers instead of free text |
+| FR-030 | M | M03 | Inspect duplicate cases | API-CUS-021, API-CUS-023 | UI-CUS-05 | AC-030 AT-030 | done | test_foundation.py (every list) |
+| FR-031 | M | M04 | Verify companies | API-SIT-005 | UI-SIT-01 | AC-031 AT-031 ; TS-016 | done | test_intake.py; The clerk types the name once more; every space counts |
+| FR-032 | M | M04 | Inspect companies | API-SIT-001, API-SIT-003 | UI-SIT-01 | AC-032 AT-032 | done | test_foundation.py (every list) |
+| FR-033 | M | M04 | Check stores | API-SIT-010 | UI-SIT-02 | AC-033 AT-033 ; TS-017 | done | test_intake.py; Further languages in local_numbers |
+| FR-034 | M | M04 | Inspect stores | API-SIT-006, API-SIT-008 | UI-SIT-02 | AC-034 AT-034 | done | test_foundation.py (every list) |
+| FR-035 | M | M04 | Confirm site addresses | API-SIT-015 | UI-SIT-03 | AC-035 AT-035 ; TS-018 | done | test_intake.py; Required are the published official languages of the office |
+| FR-036 | M | M04 | Inspect site addresses | API-SIT-011, API-SIT-013 | UI-SIT-03 | AC-036 AT-036 | done | test_foundation.py (every list) |
+| FR-037 | M | M04 | Apply site changes | API-SIT-020 | UI-SIT-04 | AC-037 AT-037 ; TS-019 | done | test_intake.py; Raises the location version, ends inspections and address lines of the old place, not the residence |
+| FR-038 | M | M04 | Inspect site changes | API-SIT-016, API-SIT-018 | UI-SIT-04 | AC-038 AT-038 | done | test_foundation.py (every list) |
+| FR-039 | M | M04 | Complete site checks | API-SIT-025 | UI-SIT-05 | AC-039 AT-039 ; TS-020 | done | test_intake.py; Bound to the location version |
+| FR-040 | M | M04 | Inspect site checks | API-SIT-021, API-SIT-023 | UI-SIT-05 | AC-040 AT-040 | done | test_foundation.py (every list) |
+| FR-041 | M | M05 | Open operation years | API-APP-005 | UI-APP-01 | AC-041 AT-041 ; TS-021 | done | test_intake.py; opens_on/closes_on are the submission window. Extra step: close. A window may not overlap a closed one of the same year either |
+| FR-042 | M | M05 | Inspect operation years | API-APP-001, API-APP-003 | UI-APP-01 | AC-042 AT-042 | done | test_foundation.py (every list) |
+| FR-043 | M | M05 | Submit applications | API-APP-010 | UI-APP-02 | AC-043 AT-043 ; TS-022 | done | test_intake.py; Submitting freezes the next revision itself and needs all mandatory evidence. Extra step: take-back, for corrections before M06 |
+| FR-044 | M | M05 | Inspect applications | API-APP-006, API-APP-008 | UI-APP-02 | AC-044 AT-044 | done | test_foundation.py (every list) |
+| FR-045 | M | M05 | Publish requirements | API-APP-015 | UI-APP-03 | AC-045 AT-045 ; TS-023 | done | test_intake.py; Extra step: end. Lists are versioned per year and kind; a renewal list needs PRIOR_LETTER |
+| FR-046 | M | M05 | Inspect requirements | API-APP-011, API-APP-013 | UI-APP-03 | AC-046 AT-046 | done | test_foundation.py (every list) |
+| FR-047 | M | M05 | Accept evidence | API-APP-020 | UI-APP-04 | AC-047 AT-047 ; TS-024 | done | test_intake.py; Upload with content check and ClamAV scan (SEC-17), pictures are redrawn. Without the scanner files wait, there is no bypass. Extra step: reject. Files open through a link of two minutes |
+| FR-048 | M | M05 | Inspect evidence | API-APP-016, API-APP-018 | UI-APP-04 | AC-048 AT-048 | done | test_foundation.py (every list) |
+| FR-049 | M | M05 | Freeze submissions | API-APP-024 | UI-APP-05 | AC-049 AT-049 ; TS-025 | done | test_intake.py; No PATCH; a correction makes the next revision |
+| FR-050 | M | M05 | Inspect submissions | API-APP-021, API-APP-023 | UI-APP-05 | AC-050 AT-050 | done | test_foundation.py (every list) |
 | FR-051 | M | M06 | Claim assignments | API-REV-005 | UI-REV-01 | AC-051 AT-051 ; TS-026 | todo | |
 | FR-052 | M | M06 | Inspect assignments | API-REV-001, API-REV-003 | UI-REV-01 | AC-052 AT-052 | todo | |
 | FR-053 | M | M06 | Raise findings | API-REV-010 | UI-REV-02 | AC-053 AT-053 ; TS-027 | todo | |
@@ -165,3 +165,8 @@ Update this file as each requirement is implemented. `O` (optional) requirements
 | FR-158 | M | M16 | Recovery runs · Validation | API-OPS-018, API-OPS-017 | UI-OPS-04 | AC-158 AT-158 ; TS-079 | deferred | DEFERRED to phase 4: print jobs (M09) do not exist yet, so there is nothing to replay |
 | FR-159 | M | M16 | Incident records | API-OPS-023, API-OPS-021 | UI-OPS-05 | AC-159 AT-159 ; TS-080 | done | test_operations.py; Extra steps: add note, close |
 | FR-160 | M | M16 | Incident records · Audit | API-OPS-023, API-OPS-021 | UI-OPS-05 | AC-160 AT-160 ; TS-080 | done | test_operations.py |
+
+## Notes on phase 2
+- **Districts (SEC-29):** a grant for a district or territory limits stores, their addresses, relocations and inspections, applications, evidence, submissions and case policies. Applicants and companies belong to the whole authority, because one person can have stores in several districts.
+- **Old states:** phase 1 loaded records with VERIFIED or ACTIVE where the SRS says CHECKED, MATCHED or CONFIRMED. `app.prepare_db` renames them and adds the new columns.
+- **For phase 3:** `submissions.submitted_by` is kept so that nobody reviews their own submission (SEC-30).

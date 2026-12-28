@@ -40,7 +40,7 @@ async def upload(request: Request, file: UploadFile = File(...), application_id:
     row = Evidence(application_id=case.id, requirement_id=requirement_id, object_key="", digest=attachments.digest(data), file_name=name, content_type=content_type, size_bytes=len(data), scan_result=result, state="DRAFT")
     if result == attachments.INFECTED:      # never stored; the row says why the position is still open
         row.state, row.reject_reason = "REJECTED", f"Malware: {note}"
-        await notify(db, title="A file with malware was refused", message=f"{note}. Application {str(case.id)[:8]}, uploaded by {me.username}.", severity="WARNING", role_code="OPERATIONS_LEAD", category="incident")
+        await notify(db, title="A file with malware was refused", message=f"{note} · #{str(case.id)[:8]} · {me.username}", severity="WARNING", role_code="OPERATIONS_LEAD", category="incident")
     else:
         row.object_key = attachments.new_key(me.tenant.id, kind)
         row.storage = await store_object(row.object_key, data, content_type)
