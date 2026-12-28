@@ -1,4 +1,3 @@
-import asyncio
 import os
 import tempfile
 import uuid
@@ -16,13 +15,6 @@ os.environ.update({
     "DATABASE_URL": os.environ.get("TEST_DATABASE_URL") or f"sqlite+aiosqlite:///{_tmp_db.name}",
 })
 
-if os.environ.get("TEST_DATABASE_URL"):       # every test has its own event loop, and a PostgreSQL connection belongs to one loop
-    import sqlalchemy.ext.asyncio as _sa
-    from sqlalchemy.pool import NullPool
-
-    _make = _sa.create_async_engine
-    _sa.create_async_engine = lambda url, **kw: _make(url, poolclass=NullPool, **{k: v for k, v in kw.items() if not k.startswith("pool") and k != "max_overflow"})
-
 from app.api.v1.auth import _login_attempts  # noqa: E402
 from app.core import tenancy  # noqa: E402
 from app.core.config import get_settings  # noqa: E402
@@ -33,13 +25,6 @@ from app.services.seed_users import SEED_USERS  # noqa: E402
 
 API = "/api/v1"
 PASSWORDS = {u[0]: u[1] for u in SEED_USERS}
-
-
-@pytest.fixture(scope="session")
-def event_loop():
-    loop = asyncio.new_event_loop()
-    yield loop
-    loop.close()
 
 
 @pytest_asyncio.fixture(scope="session", autouse=True)

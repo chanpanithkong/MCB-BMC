@@ -34,8 +34,8 @@ function SortHead({ name, label, sort, onSort }: { name: string; label: string; 
   const on = sort.replace(/^-/, "") === name;
   const Icon = !on ? ArrowUpDown : sort.startsWith("-") ? ArrowDown : ArrowUp;
   return (
-    <th className="px-2 py-3 text-left" aria-sort={on ? (sort.startsWith("-") ? "descending" : "ascending") : undefined}>
-      <button type="button" onClick={() => onSort(on && !sort.startsWith("-") ? `-${name}` : name)} className={cn("inline-flex cursor-pointer items-center gap-1 text-left khmer-safe hover:text-foreground", on && "text-primary")}>
+    <th className="px-2 py-3 text-start" aria-sort={on ? (sort.startsWith("-") ? "descending" : "ascending") : undefined}>
+      <button type="button" onClick={() => onSort(on && !sort.startsWith("-") ? `-${name}` : name)} className={cn("inline-flex cursor-pointer items-center gap-1 text-start khmer-safe hover:text-foreground", on && "text-primary")}>
         {tr(label)} <Icon className={cn("size-3 shrink-0", !on && "opacity-45")} />
       </button>
     </th>
@@ -219,8 +219,8 @@ export function ResourceScreen({ path }: { path: string }) {
       <Card className="p-4">
         <div className="mb-3 grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-4">
           <div className="relative">
-            <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" />
-            <Input aria-label={tr("Search")} className="pl-9" placeholder="Search..." value={text} onChange={(e) => setText(e.target.value)} />
+            <Search className="pointer-events-none absolute top-1/2 start-3 size-4 -translate-y-1/2 text-muted-foreground" />
+            <Input aria-label={tr("Search")} className="ps-9" placeholder="Search..." value={text} onChange={(e) => setText(e.target.value)} />
           </div>
           {def.states.length > 1 && (
             <Select aria-label={tr("Status")} value={params.get("state") ?? ""} onChange={(e) => go({ state: e.target.value || null, page: null })}>
@@ -248,7 +248,7 @@ export function ResourceScreen({ path }: { path: string }) {
           <table className="w-full text-sm">
             <thead>
               <tr className="border-b border-border text-xs font-semibold text-muted-foreground">
-                {columns.map((f) => (["tags", "map", "days"].includes(f.kind) ? <th key={f.name} className="px-2 py-3 text-left khmer-safe">{tr(f.label)}</th> : <SortHead key={f.name} name={f.name} label={f.label} sort={sort} onSort={(s) => go({ sort: s, page: null })} />))}
+                {columns.map((f) => (["tags", "map", "days"].includes(f.kind) ? <th key={f.name} className="px-2 py-3 text-start khmer-safe">{tr(f.label)}</th> : <SortHead key={f.name} name={f.name} label={f.label} sort={sort} onSort={(s) => go({ sort: s, page: null })} />))}
                 {def.states.length > 0 && <SortHead name="state" label="Status" sort={sort} onSort={(s) => go({ sort: s, page: null })} />}
                 <th className="w-8"><span className="sr-only">{tr("Open")}</span></th>
               </tr>
@@ -260,7 +260,7 @@ export function ResourceScreen({ path }: { path: string }) {
                     <td key={f.name} className="max-w-44 truncate px-2 py-2.5 khmer-safe"><FieldValue field={f} row={r} /></td>
                   ))}
                   {def.states.length > 0 && <td className="px-2 py-2.5"><StateBadge state={r.state} /></td>}
-                  <td className="py-2.5 pr-1 text-right">
+                  <td className="py-2.5 pe-1 text-end">
                     <button type="button" aria-label={`${tr("Open")}: ${r.label}`} onClick={(e) => { e.stopPropagation(); go({ id: r.id }); }} className="grid size-7 cursor-pointer place-items-center rounded-md text-muted-foreground hover:bg-accent hover:text-foreground">
                       <ChevronRight className="size-4" />
                     </button>

@@ -1,6 +1,7 @@
 """M14 Languages and formats (TS-066 to TS-070)."""
 from zoneinfo import ZoneInfo
 
+from fpdf.bidi import BidiParagraph
 import pytest
 from sqlalchemy import select
 
@@ -30,6 +31,15 @@ async def test_ac131_a_missing_text_falls_back_and_a_loop_is_refused(people):
     lost = await pack(people, office, "th", "lo", publish=False)
     assert (await language.act("locale-packs", lost, "publish", 422))["code"] == "FALLBACK_MISSING"
     assert (await language.get("/locale-packs/interface?tag=ar"))["texts"]["Help"] == "Help"
+
+
+async def test_ac132_a_reference_keeps_its_order_between_right_to_left_words(people):
+    """The order in which the PDF writer puts the signs on paper. The page does the same with unicode-bidi (globals.css)."""
+    assert "KH-007" in BidiParagraph(text="مرجع KH-007 رخصة").get_reordered_string()
+    office, language = await new_office(people), await people("language")
+    await pack(people, office, "en", Save="Save")
+    await pack(people, office, "he", "en", "rtl", Save="שמירה")
+    assert (await language.get("/locale-packs/interface?tag=he"))["direction"] == "rtl"
 
 
 async def test_ac133_ac134_one_name_as_it_is_written(people):

@@ -270,7 +270,7 @@ function NotificationsDropdown({
         >
           <Bell className="size-[18px]" />
           {unreadCount > 0 && (
-            <span className="absolute -top-1 -right-1 grid h-5 min-w-5 place-items-center rounded-full bg-danger px-1 text-[10px] leading-none font-bold text-white ring-2 ring-background">
+            <span className="absolute -top-1 -end-1 grid h-5 min-w-5 place-items-center rounded-full bg-danger px-1 text-[10px] leading-none font-bold text-white ring-2 ring-background">
               {unreadCount > 99 ? "99+" : unreadCount}
             </span>
           )}
@@ -279,13 +279,13 @@ function NotificationsDropdown({
 
       {open && (
         <div
-          className="absolute right-0 z-50 mt-2 w-80 overflow-hidden rounded-xl border border-border bg-popover text-popover-foreground shadow-xl"
+          className="absolute end-0 z-50 mt-2 w-80 overflow-hidden rounded-xl border border-border bg-popover text-popover-foreground shadow-xl"
         >
           <div className="flex items-center justify-between border-b border-border px-3.5 py-2.5">
             <p className="text-sm font-semibold khmer-safe">
               {tr("Notifications")}
               {unreadCount > 0 && (
-                <span className="ml-1.5 rounded-full bg-danger-soft px-1.5 py-px text-[11px] font-semibold text-danger">
+                <span className="ms-1.5 rounded-full bg-danger-soft px-1.5 py-px text-[11px] font-semibold text-danger">
                   {unreadCount}
                 </span>
               )}
@@ -318,7 +318,7 @@ function NotificationsDropdown({
                       setOpen(false);
                       router.push(a.href);
                     }}
-                    className="flex w-full cursor-pointer items-start gap-2.5 px-3.5 py-2.5 text-left transition-colors hover:bg-muted/50"
+                    className="flex w-full cursor-pointer items-start gap-2.5 px-3.5 py-2.5 text-start transition-colors hover:bg-muted/50"
                   >
                     <span className={cn("mt-1.5 size-2 shrink-0 rounded-full", isRead ? "bg-border" : dotTone[a.severity])} />
                     <span className="min-w-0 flex-1">
@@ -454,16 +454,16 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       <aside
         data-slot="sidebar"
         className={cn(
-          "no-print fixed inset-y-0 left-0 z-50 flex h-dvh shrink-0 flex-col bg-sidebar text-sidebar-foreground transition-[width,transform,visibility] duration-200 md:visible md:sticky md:top-0 md:z-auto md:translate-x-0",
+          "no-print fixed inset-y-0 start-0 z-50 flex h-dvh shrink-0 flex-col bg-sidebar text-sidebar-foreground transition-[width,transform,visibility] duration-200 md:visible md:sticky md:top-0 md:z-auto md:translate-x-0",
           narrow ? "w-[4rem]" : "w-[17rem]",
-          drawerOpen ? "translate-x-0 shadow-2xl" : "invisible -translate-x-full"
+          drawerOpen ? "translate-x-0 shadow-2xl" : "invisible -translate-x-full max-md:rtl:translate-x-full"
         )}
       >
         <div className={cn("flex h-16 shrink-0 items-center border-b border-sidebar-border px-3", narrow && "justify-center px-0")}>
           <Link href="/" className="flex min-w-0 items-center gap-3 rounded-lg">
             <span className="relative grid size-9 shrink-0 place-items-center rounded-xl bg-gradient-to-br from-primary to-primary/75 text-primary-foreground shadow-sm ring-1 ring-primary/20">
               <Building2 className="size-4" />
-              <span className="absolute -right-0.5 -bottom-0.5 size-2.5 rounded-full border-2 border-sidebar bg-gold" aria-hidden />
+              <span className="absolute -end-0.5 -bottom-0.5 size-2.5 rounded-full border-2 border-sidebar bg-gold" aria-hidden />
             </span>
             {!narrow && (
               <span className="min-w-0 leading-tight">
@@ -534,7 +534,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 <span className="min-w-0 truncate text-sm font-semibold text-foreground khmer-safe">
                   {lang === "km" && user.full_name_km ? user.full_name_km : user.full_name_en}
                 </span>
-                <span className="ml-auto shrink-0 rounded-md bg-sidebar-accent px-1.5 py-0.5 text-[10.5px] font-medium whitespace-nowrap text-sidebar-accent-foreground khmer-safe">
+                <span className="ms-auto shrink-0 rounded-md bg-sidebar-accent px-1.5 py-0.5 text-[10.5px] font-medium whitespace-nowrap text-sidebar-accent-foreground khmer-safe">
                   {roleNames}
                 </span>
               </div>
@@ -548,7 +548,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       </aside>
 
       {/* Floating Main App Canvas */}
-      <div className="flex min-w-0 flex-1 flex-col p-2 md:pl-0">
+      <div className="flex min-w-0 flex-1 flex-col p-2 md:ps-0">
         <div className="flex min-h-[calc(100vh-1rem)] flex-1 flex-col overflow-hidden rounded-xl border border-border bg-background shadow-[0_1px_3px_0_rgb(0_0_0/0.05)]">
           {/* Header with Pill Controls */}
           <header className="no-print sticky top-0 z-30 flex h-14 shrink-0 items-center gap-2 border-b border-border bg-background/90 px-3 backdrop-blur lg:px-4">
@@ -580,7 +580,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                   className={cn(CONTROL, "flex w-full max-w-md cursor-pointer items-center gap-2.5 px-3.5 text-sm text-muted-foreground transition-colors hover:bg-accent/40")}
                 >
                   <Search className="size-4 shrink-0" />
-                  <span className="flex-1 truncate text-left text-xs">{tr("Search or jump to a page (Ctrl+K)...")}</span>
+                  <span className="flex-1 truncate text-start text-xs">{tr("Search or jump to a page (Ctrl+K)...")}</span>
                   <kbd className="hidden shrink-0 whitespace-nowrap rounded-md border border-border bg-muted/60 px-1.5 py-0.5 text-[10px] font-medium text-muted-foreground 2xl:block">
                     Ctrl K
                   </kbd>
@@ -610,7 +610,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 {quickOpen && (
                   <div
                     role="menu"
-                    className="absolute right-0 z-50 mt-2 w-60 overflow-hidden rounded-xl border border-border bg-popover text-popover-foreground shadow-xl"
+                    className="absolute end-0 z-50 mt-2 w-60 overflow-hidden rounded-xl border border-border bg-popover text-popover-foreground shadow-xl"
                   >
                     <div className="border-b border-border bg-muted/40 px-3.5 py-2 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
                       {tr("Quick Actions")}
@@ -634,7 +634,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                   <Building2 className="size-3.5 text-primary" />
                   <span className="font-mono text-[11px] font-semibold">{user.tenant.office_code}</span>
                   {user.licence_year ? (
-                    <span className="hidden items-center gap-1.5 border-l border-border pl-2 text-muted-foreground tabular-nums xl:inline-flex">
+                    <span className="hidden items-center gap-1.5 border-s border-border ps-2 text-muted-foreground tabular-nums xl:inline-flex">
                       <CalendarCheck2 className="size-3.5" /> {user.licence_year}
                     </span>
                   ) : null}
@@ -654,13 +654,13 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                     aria-haspopup="menu"
                     aria-expanded={userMenuOpen}
                     onClick={() => setUserMenuOpen(!userMenuOpen)}
-                    className={cn(CONTROL, "flex shrink-0 cursor-pointer items-center gap-2.5 pl-1 pr-1 transition-colors 2xl:pr-3 hover:bg-accent/60 hover:border-primary/35", userMenuOpen && "border-primary/40 bg-accent/60")}
+                    className={cn(CONTROL, "flex shrink-0 cursor-pointer items-center gap-2.5 ps-1 pe-1 transition-colors 2xl:pe-3 hover:bg-accent/60 hover:border-primary/35", userMenuOpen && "border-primary/40 bg-accent/60")}
                   >
                   <span className="relative grid size-8 shrink-0 place-items-center rounded-full bg-gradient-to-br from-primary to-primary/70 text-xs font-semibold text-primary-foreground">
                     {initials}
-                    <span className="absolute -right-0.5 -bottom-0.5 size-2.5 rounded-full bg-success ring-2 ring-card" />
+                    <span className="absolute -end-0.5 -bottom-0.5 size-2.5 rounded-full bg-success ring-2 ring-card" />
                   </span>
-                  <span className="hidden max-w-44 min-w-0 text-left leading-tight 2xl:block">
+                  <span className="hidden max-w-44 min-w-0 text-start leading-tight 2xl:block">
                     <span className="block truncate text-sm font-semibold text-foreground khmer-safe">
                       {lang === "km" && user.full_name_km ? user.full_name_km : user.full_name_en}
                     </span>
@@ -673,7 +673,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 {userMenuOpen && (
                   <div
                     role="menu"
-                    className="absolute right-0 z-50 mt-2 w-72 overflow-hidden rounded-xl border border-border bg-popover text-popover-foreground shadow-xl"
+                    className="absolute end-0 z-50 mt-2 w-72 overflow-hidden rounded-xl border border-border bg-popover text-popover-foreground shadow-xl"
                   >
                     <div className="flex items-center gap-3 bg-gradient-to-br from-primary/10 via-primary/5 to-transparent px-3.5 py-3">
                       <span className="grid size-10 shrink-0 place-items-center rounded-full bg-gradient-to-br from-primary to-primary/70 text-sm font-semibold text-primary-foreground">
@@ -728,13 +728,13 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       <Modal open={cmdOpen} onClose={() => setCmdOpen(false)} title={tr("Global Search & Quick Navigation")} maxWidth="max-w-lg">
         <form onSubmit={handleSearchJump} className="space-y-3">
           <div className="relative">
-            <Search className="pointer-events-none absolute top-1/2 left-3.5 size-4 -translate-y-1/2 text-muted-foreground" />
+            <Search className="pointer-events-none absolute top-1/2 start-3.5 size-4 -translate-y-1/2 text-muted-foreground" />
             <input
               autoFocus
               value={cmdQuery}
               onChange={(e) => setCmdQuery(e.target.value)}
               placeholder={tr("Search a page, a name or a number...")}
-              className="h-10 w-full rounded-lg border border-input bg-background pl-10 pr-4 text-sm text-foreground focus:border-ring focus:outline-none"
+              className="h-10 w-full rounded-lg border border-input bg-background ps-10 pe-4 text-sm text-foreground focus:border-ring focus:outline-none"
             />
           </div>
           <div className="max-h-64 overflow-y-auto divide-y divide-border">
@@ -748,7 +748,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                     setCmdOpen(false);
                     router.push(item.href);
                   }}
-                  className="flex w-full items-center justify-between rounded-lg px-3 py-2.5 text-left text-sm hover:bg-accent"
+                  className="flex w-full items-center justify-between rounded-lg px-3 py-2.5 text-start text-sm hover:bg-accent"
                 >
                   <span className="flex items-center gap-2.5 font-medium">
                     <Icon className="size-4 text-primary" />

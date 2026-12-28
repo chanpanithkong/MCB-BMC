@@ -33,13 +33,13 @@ export function PagedLog<T extends { id: string }>({ url, search, columns }: { u
     <Card className="p-4">
       {search && (
         <div className="relative mb-3 max-w-md">
-          <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" />
-          <Input aria-label={tr("Search")} className="pl-9" placeholder={search} value={text} onChange={(e) => { setText(e.target.value); setPage(1); }} />
+          <Search className="pointer-events-none absolute top-1/2 start-3 size-4 -translate-y-1/2 text-muted-foreground" />
+          <Input aria-label={tr("Search")} className="ps-9" placeholder={search} value={text} onChange={(e) => { setText(e.target.value); setPage(1); }} />
         </div>
       )}
       {error && <Notice tone="danger">{error}</Notice>}
       <div className="scrollbar-thin overflow-x-auto">
-        <table className="w-full text-left text-sm">
+        <table className="w-full text-start text-sm">
           <thead><tr className="border-b border-border text-xs font-semibold text-muted-foreground">{columns.map((c) => <th key={c.label} className="px-2 py-3 khmer-safe">{tr(c.label)}</th>)}</tr></thead>
           <tbody className="divide-y divide-border">{rows?.map((r) => <tr key={r.id} className="align-top">{columns.map((c) => <td key={c.label} className="px-2 py-2 text-xs">{c.cell(r)}</td>)}</tr>)}</tbody>
         </table>

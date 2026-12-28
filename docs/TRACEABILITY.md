@@ -5,26 +5,26 @@ Update this file as each requirement is implemented. `O` (optional) requirements
 
 | Req ID | Prio | Module | Title | API | UI | AC / Tests | Status | Notes |
 |---|---|---|---|---|---|---|---|---|
-| FR-001 | M | M01 | Register tenants | API-IAM-005 | UI-IAM-01 | AC-001 AT-001 ; TS-001 | todo | |
-| FR-002 | M | M01 | Inspect tenants | API-IAM-001, API-IAM-003 | UI-IAM-01 | AC-002 AT-002 | todo | |
-| FR-003 | M | M01 | Activate users | API-IAM-010 | UI-IAM-02 | AC-003 AT-003 ; TS-002 | todo | |
-| FR-004 | M | M01 | Inspect users | API-IAM-006, API-IAM-008 | UI-IAM-02 | AC-004 AT-004 | todo | |
-| FR-005 | M | M01 | Assign roles | API-IAM-015 | UI-IAM-03 | AC-005 AT-005 ; TS-003 | todo | |
-| FR-006 | M | M01 | Inspect roles | API-IAM-011, API-IAM-013 | UI-IAM-03 | AC-006 AT-006 | todo | |
-| FR-007 | M | M01 | Expire grants | API-IAM-020 | UI-IAM-04 | AC-007 AT-007 ; TS-004 | todo | |
-| FR-008 | M | M01 | Inspect grants | API-IAM-016, API-IAM-018 | UI-IAM-04 | AC-008 AT-008 | todo | |
-| FR-009 | M | M01 | Revoke sessions | API-IAM-025 | UI-IAM-05 | AC-009 AT-009 ; TS-005 | todo | |
-| FR-010 | M | M01 | Inspect sessions | API-IAM-021, API-IAM-023 | UI-IAM-05 | AC-010 AT-010 | todo | |
-| FR-011 | M | M02 | Publish provinces | API-GEO-005 | UI-GEO-01 | AC-011 AT-011 ; TS-006 | todo | |
-| FR-012 | M | M02 | Inspect provinces | API-GEO-001, API-GEO-003 | UI-GEO-01 | AC-012 AT-012 | todo | |
-| FR-013 | M | M02 | Validate districts | API-GEO-010 | UI-GEO-02 | AC-013 AT-013 ; TS-007 | todo | |
-| FR-014 | M | M02 | Inspect districts | API-GEO-006, API-GEO-008 | UI-GEO-02 | AC-014 AT-014 | todo | |
-| FR-015 | M | M02 | Verify communes | API-GEO-015 | UI-GEO-03 | AC-015 AT-015 ; TS-008 | todo | |
-| FR-016 | M | M02 | Inspect communes | API-GEO-011, API-GEO-013 | UI-GEO-03 | AC-016 AT-016 | todo | |
-| FR-017 | M | M02 | Resolve villages | API-GEO-020 | UI-GEO-04 | AC-017 AT-017 ; TS-009 | todo | |
-| FR-018 | M | M02 | Inspect villages | API-GEO-016, API-GEO-018 | UI-GEO-04 | AC-018 AT-018 | todo | |
-| FR-019 | M | M02 | Apply geo changes | API-GEO-025 | UI-GEO-05 | AC-019 AT-019 ; TS-010 | todo | |
-| FR-020 | M | M02 | Inspect geo changes | API-GEO-021, API-GEO-023 | UI-GEO-05 | AC-020 AT-020 | todo | |
+| FR-001 | M | M01 | Register tenants | API-IAM-005 | UI-IAM-01 | AC-001 AT-001 ; TS-001 | done | test_access.py |
+| FR-002 | M | M01 | Inspect tenants | API-IAM-001, API-IAM-003 | UI-IAM-01 | AC-002 AT-002 | done | test_foundation.py (every list) |
+| FR-003 | M | M01 | Activate users | API-IAM-010 | UI-IAM-02 | AC-003 AT-003 ; TS-002 | done | test_access.py; Extra step: enrol (temporary password, shown once) |
+| FR-004 | M | M01 | Inspect users | API-IAM-006, API-IAM-008 | UI-IAM-02 | AC-004 AT-004 | done | test_foundation.py (every list) |
+| FR-005 | M | M01 | Assign roles | API-IAM-015 | UI-IAM-03 | AC-005 AT-005 ; TS-003 | done | test_access.py |
+| FR-006 | M | M01 | Inspect roles | API-IAM-011, API-IAM-013 | UI-IAM-03 | AC-006 AT-006 | done | test_foundation.py (every list) |
+| FR-007 | M | M01 | Expire grants | API-IAM-020 | UI-IAM-04 | AC-007 AT-007 ; TS-004 | done | test_access.py; Extra steps: approve (second administrator) and revoke |
+| FR-008 | M | M01 | Inspect grants | API-IAM-016, API-IAM-018 | UI-IAM-04 | AC-008 AT-008 | done | test_foundation.py (every list) |
+| FR-009 | M | M01 | Revoke sessions | API-IAM-025 | UI-IAM-05 | AC-009 AT-009 ; TS-005 | done | test_access.py; Sessions start by signing in; POST is refused |
+| FR-010 | M | M01 | Inspect sessions | API-IAM-021, API-IAM-023 | UI-IAM-05 | AC-010 AT-010 | done | test_foundation.py (every list) |
+| FR-011 | M | M02 | Publish provinces | API-GEO-005 | UI-GEO-01 | AC-011 AT-011 ; TS-006 | done | test_geography.py |
+| FR-012 | M | M02 | Inspect provinces | API-GEO-001, API-GEO-003 | UI-GEO-01 | AC-012 AT-012 | done | test_foundation.py (every list) |
+| FR-013 | M | M02 | Validate districts | API-GEO-010 | UI-GEO-02 | AC-013 AT-013 ; TS-007 | done | test_geography.py |
+| FR-014 | M | M02 | Inspect districts | API-GEO-006, API-GEO-008 | UI-GEO-02 | AC-014 AT-014 | done | test_foundation.py (every list) |
+| FR-015 | M | M02 | Verify communes | API-GEO-015 | UI-GEO-03 | AC-015 AT-015 ; TS-008 | done | test_geography.py |
+| FR-016 | M | M02 | Inspect communes | API-GEO-011, API-GEO-013 | UI-GEO-03 | AC-016 AT-016 | done | test_foundation.py (every list) |
+| FR-017 | M | M02 | Resolve villages | API-GEO-020 | UI-GEO-04 | AC-017 AT-017 ; TS-009 | done | test_geography.py |
+| FR-018 | M | M02 | Inspect villages | API-GEO-016, API-GEO-018 | UI-GEO-04 | AC-018 AT-018 | done | test_foundation.py (every list) |
+| FR-019 | M | M02 | Apply geo changes | API-GEO-025 | UI-GEO-05 | AC-019 AT-019 ; TS-010 | done | test_geography.py |
+| FR-020 | M | M02 | Inspect geo changes | API-GEO-021, API-GEO-023 | UI-GEO-05 | AC-020 AT-020 | done | test_foundation.py (every list) |
 | FR-021 | M | M03 | Check customers | API-CUS-005 | UI-CUS-01 | AC-021 AT-021 ; TS-011 | todo | |
 | FR-022 | M | M03 | Inspect customers | API-CUS-001, API-CUS-003 | UI-CUS-01 | AC-022 AT-022 | todo | |
 | FR-023 | M | M03 | Match identities | API-CUS-010 | UI-CUS-02 | AC-023 AT-023 ; TS-012 | todo | |
@@ -105,63 +105,63 @@ Update this file as each requirement is implemented. `O` (optional) requirements
 | FR-098 | M | M10 | Inspect report runs | API-RPT-016, API-RPT-018 | UI-RPT-04 | AC-098 AT-098 | todo | |
 | FR-099 | M | M10 | Expire exports | API-RPT-025 | UI-RPT-05 | AC-099 AT-099 ; TS-050 | todo | |
 | FR-100 | M | M10 | Inspect exports | API-RPT-021, API-RPT-023 | UI-RPT-05 | AC-100 AT-100 | todo | |
-| FR-101 | M | M11 | Stage batches | API-MIG-005 | UI-MIG-01 | AC-101 AT-101 ; TS-051 | todo | |
-| FR-102 | M | M11 | Inspect batches | API-MIG-001, API-MIG-003 | UI-MIG-01 | AC-102 AT-102 | todo | |
-| FR-103 | M | M11 | Classify source rows | API-MIG-009 | UI-MIG-02 | AC-103 AT-103 ; TS-052 | todo | |
-| FR-104 | M | M11 | Inspect source rows | API-MIG-006, API-MIG-008 | UI-MIG-02 | AC-104 AT-104 | todo | |
-| FR-105 | M | M11 | Bind crosswalks | API-MIG-014 | UI-MIG-03 | AC-105 AT-105 ; TS-053 | todo | |
-| FR-106 | M | M11 | Inspect crosswalks | API-MIG-010, API-MIG-012 | UI-MIG-03 | AC-106 AT-106 | todo | |
-| FR-107 | M | M11 | Resolve exceptions | API-MIG-019 | UI-MIG-04 | AC-107 AT-107 ; TS-054 | todo | |
-| FR-108 | M | M11 | Inspect exceptions | API-MIG-015, API-MIG-017 | UI-MIG-04 | AC-108 AT-108 | todo | |
-| FR-109 | M | M11 | Signoff reconciliations | API-MIG-024 | UI-MIG-05 | AC-109 AT-109 ; TS-055 | todo | |
-| FR-110 | M | M11 | Inspect reconciliations | API-MIG-020, API-MIG-022 | UI-MIG-05 | AC-110 AT-110 | todo | |
-| FR-111 | M | M12 | Verify events | API-AUD-004 | UI-AUD-01 | AC-111 AT-111 ; TS-056 | todo | |
-| FR-112 | M | M12 | Inspect events | API-AUD-001, API-AUD-003 | UI-AUD-01 | AC-112 AT-112 | todo | |
-| FR-113 | M | M12 | Complete access reviews | API-AUD-009 | UI-AUD-02 | AC-113 AT-113 ; TS-057 | todo | |
-| FR-114 | M | M12 | Inspect access reviews | API-AUD-005, API-AUD-007 | UI-AUD-02 | AC-114 AT-114 | todo | |
-| FR-115 | M | M12 | Place holds | API-AUD-014 | UI-AUD-03 | AC-115 AT-115 ; TS-058 | todo | |
-| FR-116 | M | M12 | Inspect holds | API-AUD-010, API-AUD-012 | UI-AUD-03 | AC-116 AT-116 | todo | |
-| FR-117 | M | M12 | Publish retention rules | API-AUD-019 | UI-AUD-04 | AC-117 AT-117 ; TS-059 | todo | |
-| FR-118 | M | M12 | Inspect retention rules | API-AUD-015, API-AUD-017 | UI-AUD-04 | AC-118 AT-118 | todo | |
-| FR-119 | M | M12 | Confirm disposals | API-AUD-023 | UI-AUD-05 | AC-119 AT-119 ; TS-060 | todo | |
-| FR-120 | M | M12 | Inspect disposals | API-AUD-020, API-AUD-022 | UI-AUD-05 | AC-120 AT-120 | todo | |
-| FR-121 | M | M13 | Jurisdictions | API-JUR-005, API-JUR-003 | UI-JUR-01 | AC-121 AT-121 ; TS-061 | todo | |
-| FR-122 | M | M13 | Jurisdictions · Scope | API-JUR-005, API-JUR-003 | UI-JUR-01 | AC-122 AT-122 ; TS-061 | todo | |
-| FR-123 | M | M13 | Policy versions | API-JUR-010, API-JUR-008 | UI-JUR-02 | AC-123 AT-123 ; TS-062 | todo | |
-| FR-124 | M | M13 | Policy versions · Continuity | API-JUR-010, API-JUR-008 | UI-JUR-02 | AC-124 AT-124 ; TS-062 | todo | |
-| FR-125 | M | M13 | Licence classes | API-JUR-015, API-JUR-013 | UI-JUR-03 | AC-125 AT-125 ; TS-063 | todo | |
-| FR-126 | M | M13 | Licence classes · Policy check | API-JUR-015, API-JUR-013 | UI-JUR-03 | AC-126 AT-126 ; TS-063 | todo | |
-| FR-127 | M | M13 | Territories | API-JUR-020, API-JUR-018 | UI-JUR-04 | AC-127 AT-127 ; TS-064 | todo | |
-| FR-128 | M | M13 | Territories · Validation | API-JUR-020, API-JUR-018 | UI-JUR-04 | AC-128 AT-128 ; TS-064 | todo | |
-| FR-129 | M | M13 | Case policies | API-JUR-025, API-JUR-023 | UI-JUR-05 | AC-129 AT-129 ; TS-065 | todo | |
-| FR-130 | M | M13 | Case policies · Audit | API-JUR-025, API-JUR-023 | UI-JUR-05 | AC-130 AT-130 ; TS-065 | todo | |
-| FR-131 | M | M14 | Locale packs | API-LOC-005, API-LOC-003 | UI-LOC-01 | AC-131 AT-131 ; TS-066 | todo | |
-| FR-132 | M | M14 | Locale packs · Scope | API-LOC-005, API-LOC-003 | UI-LOC-01 | AC-132 AT-132 ; TS-066 | todo | |
-| FR-133 | M | M14 | Name forms | API-LOC-010, API-LOC-008 | UI-LOC-02 | AC-133 AT-133 ; TS-067 | todo | |
-| FR-134 | M | M14 | Name forms · Continuity | API-LOC-010, API-LOC-008 | UI-LOC-02 | AC-134 AT-134 ; TS-067 | todo | |
-| FR-135 | M | M14 | Format profiles | API-LOC-015, API-LOC-013 | UI-LOC-03 | AC-135 AT-135 ; TS-068 | todo | |
-| FR-136 | M | M14 | Format profiles · Policy check | API-LOC-015, API-LOC-013 | UI-LOC-03 | AC-136 AT-136 ; TS-068 | todo | |
-| FR-137 | M | M14 | Currency rules | API-LOC-020, API-LOC-018 | UI-LOC-04 | AC-137 AT-137 ; TS-069 | todo | |
-| FR-138 | M | M14 | Currency rules · Validation | API-LOC-020, API-LOC-018 | UI-LOC-04 | AC-138 AT-138 ; TS-069 | todo | |
-| FR-139 | M | M14 | Template reviews | API-LOC-025, API-LOC-023 | UI-LOC-05 | AC-139 AT-139 ; TS-070 | todo | |
-| FR-140 | M | M14 | Template reviews · Audit | API-LOC-025, API-LOC-023 | UI-LOC-05 | AC-140 AT-140 ; TS-070 | todo | |
-| FR-141 | M | M15 | Data policies | API-GOV-005, API-GOV-003 | UI-GOV-01 | AC-141 AT-141 ; TS-071 | todo | |
-| FR-142 | M | M15 | Data policies · Scope | API-GOV-005, API-GOV-003 | UI-GOV-01 | AC-142 AT-142 ; TS-071 | todo | |
-| FR-143 | M | M15 | Residency rules | API-GOV-010, API-GOV-008 | UI-GOV-02 | AC-143 AT-143 ; TS-072 | todo | |
-| FR-144 | M | M15 | Residency rules · Continuity | API-GOV-010, API-GOV-008 | UI-GOV-02 | AC-144 AT-144 ; TS-072 | todo | |
-| FR-145 | M | M15 | Privacy cases | API-GOV-015, API-GOV-013 | UI-GOV-03 | AC-145 AT-145 ; TS-073 | todo | |
-| FR-146 | M | M15 | Privacy cases · Policy check | API-GOV-015, API-GOV-013 | UI-GOV-03 | AC-146 AT-146 ; TS-073 | todo | |
-| FR-147 | M | M15 | Disclosures | API-GOV-019, API-GOV-018 | UI-GOV-04 | AC-147 AT-147 ; TS-074 | todo | |
-| FR-148 | M | M15 | Disclosures · Validation | API-GOV-019, API-GOV-018 | UI-GOV-04 | AC-148 AT-148 ; TS-074 | todo | |
-| FR-149 | M | M15 | Erasure jobs | API-GOV-024, API-GOV-022 | UI-GOV-05 | AC-149 AT-149 ; TS-075 | todo | |
-| FR-150 | M | M15 | Erasure jobs · Audit | API-GOV-024, API-GOV-022 | UI-GOV-05 | AC-150 AT-150 ; TS-075 | todo | |
-| FR-151 | M | M16 | Identity providers | API-OPS-005, API-OPS-003 | UI-OPS-01 | AC-151 AT-151 ; TS-076 | todo | |
-| FR-152 | M | M16 | Identity providers · Scope | API-OPS-005, API-OPS-003 | UI-OPS-01 | AC-152 AT-152 ; TS-076 | todo | |
-| FR-153 | M | M16 | Provisioning events | API-OPS-009, API-OPS-008 | UI-OPS-02 | AC-153 AT-153 ; TS-077 | todo | |
-| FR-154 | M | M16 | Provisioning events · Continuity | API-OPS-009, API-OPS-008 | UI-OPS-02 | AC-154 AT-154 ; TS-077 | todo | |
-| FR-155 | M | M16 | Service sites | API-OPS-014, API-OPS-012 | UI-OPS-03 | AC-155 AT-155 ; TS-078 | todo | |
-| FR-156 | M | M16 | Service sites · Policy check | API-OPS-014, API-OPS-012 | UI-OPS-03 | AC-156 AT-156 ; TS-078 | todo | |
-| FR-157 | M | M16 | Recovery runs | API-OPS-018, API-OPS-017 | UI-OPS-04 | AC-157 AT-157 ; TS-079 | todo | |
-| FR-158 | M | M16 | Recovery runs · Validation | API-OPS-018, API-OPS-017 | UI-OPS-04 | AC-158 AT-158 ; TS-079 | todo | |
-| FR-159 | M | M16 | Incident records | API-OPS-023, API-OPS-021 | UI-OPS-05 | AC-159 AT-159 ; TS-080 | todo | |
-| FR-160 | M | M16 | Incident records · Audit | API-OPS-023, API-OPS-021 | UI-OPS-05 | AC-160 AT-160 ; TS-080 | todo | |
+| FR-101 | M | M11 | Stage batches | API-MIG-005 | UI-MIG-01 | AC-101 AT-101 ; TS-051 | done | test_migration.py; Batches are made by upload only: POST /batches answers 422 UPLOAD_NEEDED |
+| FR-102 | M | M11 | Inspect batches | API-MIG-001, API-MIG-003 | UI-MIG-01 | AC-102 AT-102 | done | test_foundation.py (every list) |
+| FR-103 | M | M11 | Classify source rows | API-MIG-009 | UI-MIG-02 | AC-103 AT-103 ; TS-052 | done | test_migration.py; Source rows come from a batch; they cannot be created or changed by hand |
+| FR-104 | M | M11 | Inspect source rows | API-MIG-006, API-MIG-008 | UI-MIG-02 | AC-104 AT-104 | done | test_foundation.py (every list) |
+| FR-105 | M | M11 | Bind crosswalks | API-MIG-014 | UI-MIG-03 | AC-105 AT-105 ; TS-053 | done | test_migration.py |
+| FR-106 | M | M11 | Inspect crosswalks | API-MIG-010, API-MIG-012 | UI-MIG-03 | AC-106 AT-106 | done | test_foundation.py (every list) |
+| FR-107 | M | M11 | Resolve exceptions | API-MIG-019 | UI-MIG-04 | AC-107 AT-107 ; TS-054 | done | test_migration.py |
+| FR-108 | M | M11 | Inspect exceptions | API-MIG-015, API-MIG-017 | UI-MIG-04 | AC-108 AT-108 | done | test_foundation.py (every list) |
+| FR-109 | M | M11 | Signoff reconciliations | API-MIG-024 | UI-MIG-05 | AC-109 AT-109 ; TS-055 | done | test_migration.py |
+| FR-110 | M | M11 | Inspect reconciliations | API-MIG-020, API-MIG-022 | UI-MIG-05 | AC-110 AT-110 | done | test_migration.py |
+| FR-111 | M | M12 | Verify events | API-AUD-004 | UI-AUD-01 | AC-111 AT-111 ; TS-056 | done | test_oversight.py; Events are written by the system; the database role cannot change them |
+| FR-112 | M | M12 | Inspect events | API-AUD-001, API-AUD-003 | UI-AUD-01 | AC-112 AT-112 | done | test_foundation.py (every list) |
+| FR-113 | M | M12 | Complete access reviews | API-AUD-009 | UI-AUD-02 | AC-113 AT-113 ; TS-057 | done | test_oversight.py |
+| FR-114 | M | M12 | Inspect access reviews | API-AUD-005, API-AUD-007 | UI-AUD-02 | AC-114 AT-114 | done | test_foundation.py (every list) |
+| FR-115 | M | M12 | Place holds | API-AUD-014 | UI-AUD-03 | AC-115 AT-115 ; TS-058 | done | test_oversight.py; Extra step: release |
+| FR-116 | M | M12 | Inspect holds | API-AUD-010, API-AUD-012 | UI-AUD-03 | AC-116 AT-116 | done | test_foundation.py (every list) |
+| FR-117 | M | M12 | Publish retention rules | API-AUD-019 | UI-AUD-04 | AC-117 AT-117 ; TS-059 | done | test_oversight.py |
+| FR-118 | M | M12 | Inspect retention rules | API-AUD-015, API-AUD-017 | UI-AUD-04 | AC-118 AT-118 | done | test_foundation.py (every list) |
+| FR-119 | M | M12 | Confirm disposals | API-AUD-023 | UI-AUD-05 | AC-119 AT-119 ; TS-060 | done | test_oversight.py |
+| FR-120 | M | M12 | Inspect disposals | API-AUD-020, API-AUD-022 | UI-AUD-05 | AC-120 AT-120 | done | test_foundation.py (every list) |
+| FR-121 | M | M13 | Jurisdictions | API-JUR-005, API-JUR-003 | UI-JUR-01 | AC-121 AT-121 ; TS-061 | done | test_policies.py |
+| FR-122 | M | M13 | Jurisdictions · Scope | API-JUR-005, API-JUR-003 | UI-JUR-01 | AC-122 AT-122 ; TS-061 | done | test_policies.py |
+| FR-123 | M | M13 | Policy versions | API-JUR-010, API-JUR-008 | UI-JUR-02 | AC-123 AT-123 ; TS-062 | done | test_policies.py |
+| FR-124 | M | M13 | Policy versions · Continuity | API-JUR-010, API-JUR-008 | UI-JUR-02 | AC-124 AT-124 ; TS-062 | done | test_policies.py |
+| FR-125 | M | M13 | Licence classes | API-JUR-015, API-JUR-013 | UI-JUR-03 | AC-125 AT-125 ; TS-063 | done | test_policies.py |
+| FR-126 | M | M13 | Licence classes · Policy check | API-JUR-015, API-JUR-013 | UI-JUR-03 | AC-126 AT-126 ; TS-063 | done | test_policies.py |
+| FR-127 | M | M13 | Territories | API-JUR-020, API-JUR-018 | UI-JUR-04 | AC-127 AT-127 ; TS-064 | done | test_policies.py |
+| FR-128 | M | M13 | Territories · Validation | API-JUR-020, API-JUR-018 | UI-JUR-04 | AC-128 AT-128 ; TS-064 | done | test_policies.py |
+| FR-129 | M | M13 | Case policies | API-JUR-025, API-JUR-023 | UI-JUR-05 | AC-129 AT-129 ; TS-065 | done | test_policies.py |
+| FR-130 | M | M13 | Case policies · Audit | API-JUR-025, API-JUR-023 | UI-JUR-05 | AC-130 AT-130 ; TS-065 | done | test_policies.py; Extra step: recheck |
+| FR-131 | M | M14 | Locale packs | API-LOC-005, API-LOC-003 | UI-LOC-01 | AC-131 AT-131 ; TS-066 | done | test_languages.py |
+| FR-132 | M | M14 | Locale packs · Scope | API-LOC-005, API-LOC-003 | UI-LOC-01 | AC-132 AT-132 ; TS-066 | done | test_languages.py; Mirrored in the browser with an Arabic pack; order in PDF tested |
+| FR-133 | M | M14 | Name forms | API-LOC-010, API-LOC-008 | UI-LOC-02 | AC-133 AT-133 ; TS-067 | done | test_languages.py |
+| FR-134 | M | M14 | Name forms · Continuity | API-LOC-010, API-LOC-008 | UI-LOC-02 | AC-134 AT-134 ; TS-067 | done | test_languages.py |
+| FR-135 | M | M14 | Format profiles | API-LOC-015, API-LOC-013 | UI-LOC-03 | AC-135 AT-135 ; TS-068 | done | test_languages.py |
+| FR-136 | M | M14 | Format profiles · Policy check | API-LOC-015, API-LOC-013 | UI-LOC-03 | AC-136 AT-136 ; TS-068 | done | test_languages.py |
+| FR-137 | M | M14 | Currency rules | API-LOC-020, API-LOC-018 | UI-LOC-04 | AC-137 AT-137 ; TS-069 | done | test_languages.py |
+| FR-138 | M | M14 | Currency rules · Validation | API-LOC-020, API-LOC-018 | UI-LOC-04 | AC-138 AT-138 ; TS-069 | done | test_languages.py; Totals per currency are done; stored payment receipts come with phase 4 |
+| FR-139 | M | M14 | Template reviews | API-LOC-025, API-LOC-023 | UI-LOC-05 | AC-139 AT-139 ; TS-070 | done | test_languages.py |
+| FR-140 | M | M14 | Template reviews · Audit | API-LOC-025, API-LOC-023 | UI-LOC-05 | AC-140 AT-140 ; TS-070 | done | test_languages.py |
+| FR-141 | M | M15 | Data policies | API-GOV-005, API-GOV-003 | UI-GOV-01 | AC-141 AT-141 ; TS-071 | done | test_privacy.py |
+| FR-142 | M | M15 | Data policies · Scope | API-GOV-005, API-GOV-003 | UI-GOV-01 | AC-142 AT-142 ; TS-071 | done | test_privacy.py |
+| FR-143 | M | M15 | Residency rules | API-GOV-010, API-GOV-008 | UI-GOV-02 | AC-143 AT-143 ; TS-072 | done | test_privacy.py |
+| FR-144 | M | M15 | Residency rules · Continuity | API-GOV-010, API-GOV-008 | UI-GOV-02 | AC-144 AT-144 ; TS-072 | done | test_operations.py |
+| FR-145 | M | M15 | Privacy cases | API-GOV-015, API-GOV-013 | UI-GOV-03 | AC-145 AT-145 ; TS-073 | done | test_privacy.py; One review action with the parameter step: verify, decide, deliver, close |
+| FR-146 | M | M15 | Privacy cases · Policy check | API-GOV-015, API-GOV-013 | UI-GOV-03 | AC-146 AT-146 ; TS-073 | done | test_privacy.py |
+| FR-147 | M | M15 | Disclosures | API-GOV-019, API-GOV-018 | UI-GOV-04 | AC-147 AT-147 ; TS-074 | done | test_privacy.py |
+| FR-148 | M | M15 | Disclosures · Validation | API-GOV-019, API-GOV-018 | UI-GOV-04 | AC-148 AT-148 ; TS-074 | done | test_privacy.py |
+| FR-149 | M | M15 | Erasure jobs | API-GOV-024, API-GOV-022 | UI-GOV-05 | AC-149 AT-149 ; TS-075 | done | test_privacy.py |
+| FR-150 | M | M15 | Erasure jobs · Audit | API-GOV-024, API-GOV-022 | UI-GOV-05 | AC-150 AT-150 ; TS-075 | done | test_privacy.py |
+| FR-151 | M | M16 | Identity providers | API-OPS-005, API-OPS-003 | UI-OPS-01 | AC-151 AT-151 ; TS-076 | done | test_operations.py; Extra step: disconnect; OpenID Connect with PKCE |
+| FR-152 | M | M16 | Identity providers · Scope | API-OPS-005, API-OPS-003 | UI-OPS-01 | AC-152 AT-152 ; TS-076 | done | test_operations.py; Approvals need a second factor; a sign-in by the provider alone is not enough |
+| FR-153 | M | M16 | Provisioning events | API-OPS-009, API-OPS-008 | UI-OPS-02 | AC-153 AT-153 ; TS-077 | done | test_operations.py |
+| FR-154 | M | M16 | Provisioning events · Continuity | API-OPS-009, API-OPS-008 | UI-OPS-02 | AC-154 AT-154 ; TS-077 | done | test_operations.py |
+| FR-155 | M | M16 | Service sites | API-OPS-014, API-OPS-012 | UI-OPS-03 | AC-155 AT-155 ; TS-078 | done | test_operations.py; Extra steps: report health, request promotion |
+| FR-156 | M | M16 | Service sites · Policy check | API-OPS-014, API-OPS-012 | UI-OPS-03 | AC-156 AT-156 ; TS-078 | done | test_operations.py |
+| FR-157 | M | M16 | Recovery runs | API-OPS-018, API-OPS-017 | UI-OPS-04 | AC-157 AT-157 ; TS-079 | done | test_operations.py |
+| FR-158 | M | M16 | Recovery runs · Validation | API-OPS-018, API-OPS-017 | UI-OPS-04 | AC-158 AT-158 ; TS-079 | deferred | DEFERRED to phase 4: print jobs (M09) do not exist yet, so there is nothing to replay |
+| FR-159 | M | M16 | Incident records | API-OPS-023, API-OPS-021 | UI-OPS-05 | AC-159 AT-159 ; TS-080 | done | test_operations.py; Extra steps: add note, close |
+| FR-160 | M | M16 | Incident records · Audit | API-OPS-023, API-OPS-021 | UI-OPS-05 | AC-160 AT-160 ; TS-080 | done | test_operations.py |

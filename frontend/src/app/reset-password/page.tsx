@@ -17,7 +17,7 @@ export default function ResetPasswordPage() {
           </div>
           <h1 className="text-lg font-semibold khmer-safe">{tr("Forgot password?")}</h1>
         </div>
-        <ol className="list-decimal space-y-2 pl-5 text-sm khmer-safe">
+        <ol className="list-decimal space-y-2 ps-5 text-sm khmer-safe">
           <li>{tr("Ask your administrator for a temporary password.")}</li>
           <li>{tr("Sign in with it.")}</li>
           <li>{tr("Choose your own password when the system asks.")}</li>

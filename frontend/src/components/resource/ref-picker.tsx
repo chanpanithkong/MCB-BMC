@@ -77,7 +77,7 @@ function Picker({ path, value, label, onChange, parent, disabled, id, ariaLabel,
           setOpen((v) => !v);
         }}
         className={cn(
-          "flex h-9 w-full cursor-pointer items-center justify-between gap-2 rounded-lg border border-input bg-card px-3 text-left text-sm shadow-sm transition-colors hover:border-primary/40 focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/25 focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-50",
+          "flex h-9 w-full cursor-pointer items-center justify-between gap-2 rounded-lg border border-input bg-card px-3 text-start text-sm shadow-sm transition-colors hover:border-primary/40 focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/25 focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-50",
           value ? "text-foreground" : "text-muted-foreground"
         )}
       >
@@ -87,7 +87,7 @@ function Picker({ path, value, label, onChange, parent, disabled, id, ariaLabel,
       {open && (
         <div className="absolute inset-x-0 z-[60] mt-1.5 min-w-60 overflow-hidden rounded-xl border border-border bg-popover text-popover-foreground shadow-xl">
           <div className="relative border-b border-border bg-muted/30 p-2">
-            <Search className="pointer-events-none absolute top-1/2 left-4.5 size-3.5 -translate-y-1/2 text-muted-foreground" />
+            <Search className="pointer-events-none absolute top-1/2 start-4.5 size-3.5 -translate-y-1/2 text-muted-foreground" />
             <input
               autoFocus
               value={q}
@@ -95,12 +95,12 @@ function Picker({ path, value, label, onChange, parent, disabled, id, ariaLabel,
               onKeyDown={(e) => e.key === "Enter" && e.preventDefault()}
               aria-label={tr("Search")}
               placeholder={tr("Search...")}
-              className="h-8 w-full rounded-lg border border-input bg-card pr-2.5 pl-8 text-xs focus-visible:border-ring focus-visible:outline-none khmer-safe"
+              className="h-8 w-full rounded-lg border border-input bg-card pe-2.5 ps-8 text-xs focus-visible:border-ring focus-visible:outline-none khmer-safe"
             />
           </div>
           <div role="listbox" className="max-h-56 overflow-y-auto p-1.5">
             {value && (
-              <button type="button" onClick={() => { onChange("", ""); setOpen(false); }} className="flex w-full cursor-pointer items-center gap-2 rounded-lg px-2.5 py-2 text-left text-xs text-muted-foreground hover:bg-muted/65 khmer-safe">
+              <button type="button" onClick={() => { onChange("", ""); setOpen(false); }} className="flex w-full cursor-pointer items-center gap-2 rounded-lg px-2.5 py-2 text-start text-xs text-muted-foreground hover:bg-muted/65 khmer-safe">
                 <X className="size-3.5" /> {tr("Clear")}
               </button>
             )}
@@ -118,7 +118,7 @@ function Picker({ path, value, label, onChange, parent, disabled, id, ariaLabel,
                   onChange(c.id, c.label);
                   setOpen(false);
                 }}
-                className={cn("flex w-full cursor-pointer items-center justify-between gap-2 rounded-lg px-2.5 py-2 text-left text-[13px] khmer-safe", c.id === value ? "bg-accent font-semibold text-accent-foreground" : "hover:bg-muted/65")}
+                className={cn("flex w-full cursor-pointer items-center justify-between gap-2 rounded-lg px-2.5 py-2 text-start text-[13px] khmer-safe", c.id === value ? "bg-accent font-semibold text-accent-foreground" : "hover:bg-muted/65")}
               >
                 <span className="min-w-0 flex-1 truncate">{c.label}</span>
                 {c.state && <span className="shrink-0 text-[10.5px] text-muted-foreground">{ts(c.state)}</span>}

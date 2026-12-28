@@ -114,10 +114,10 @@ export function PerformanceCard({
         <div className="scrollbar-thin h-[280px] overflow-auto rounded-lg border border-border">
           <table className="w-full text-sm">
             <thead className="sticky top-0 bg-card">
-              <tr className="border-b border-border text-left text-xs font-semibold text-muted-foreground">
+              <tr className="border-b border-border text-start text-xs font-semibold text-muted-foreground">
                 <Th>{tr(period === "12m" ? "Month" : period === "today" ? "Hour" : "Day")}</Th>
                 {series.map((s) => (
-                  <Th key={s.key} className="text-right">
+                  <Th key={s.key} className="text-end">
                     {s.name}
                   </Th>
                 ))}
@@ -128,7 +128,7 @@ export function PerformanceCard({
                 <tr key={p.title}>
                   <td className="khmer-safe px-2 py-2">{p.title}</td>
                   {series.map((s) => (
-                    <td key={s.key} className="px-2 py-2 text-right tabular-nums">
+                    <td key={s.key} className="px-2 py-2 text-end tabular-nums">
                       {format(p.values[s.key])}
                     </td>
                   ))}

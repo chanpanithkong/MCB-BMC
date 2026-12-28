@@ -412,14 +412,14 @@ export function Select({
             {showSearch && (
               <div className="border-b border-border bg-muted/30 p-2">
                 <div className="relative">
-                  <Search className="pointer-events-none absolute left-2.5 top-1/2 size-3.5 -translate-y-1/2 text-muted-foreground" />
+                  <Search className="pointer-events-none absolute start-2.5 top-1/2 size-3.5 -translate-y-1/2 text-muted-foreground" />
                   <input
                     ref={searchRef}
                     type="text"
                     value={search}
                     onChange={(e) => setSearch(e.target.value)}
                     placeholder={tr("Search options...")}
-                    className="h-8 w-full rounded-lg border border-input bg-card pl-8 pr-2.5 text-xs text-foreground placeholder:text-muted-foreground focus-visible:border-ring focus-visible:outline-none khmer-safe"
+                    className="h-8 w-full rounded-lg border border-input bg-card ps-8 pe-2.5 text-xs text-foreground placeholder:text-muted-foreground focus-visible:border-ring focus-visible:outline-none khmer-safe"
                   />
                 </div>
               </div>
@@ -445,7 +445,7 @@ export function Select({
                         disabled={opt.disabled}
                         onClick={() => !opt.disabled && handleSelect(opt.value)}
                         className={cn(
-                          "flex w-full cursor-pointer items-center justify-between gap-2 rounded-lg px-2.5 py-2 text-left transition-colors disabled:cursor-not-allowed disabled:opacity-45",
+                          "flex w-full cursor-pointer items-center justify-between gap-2 rounded-lg px-2.5 py-2 text-start transition-colors disabled:cursor-not-allowed disabled:opacity-45",
                           compact ? "text-xs py-1.5" : "text-xs sm:text-[13px]",
                           selected
                             ? "bg-accent text-accent-foreground font-semibold"
@@ -495,8 +495,8 @@ export function Select({
           setOpen((v) => !v);
         }}
         className={cn(
-          "relative z-10 flex w-full cursor-pointer items-center justify-between gap-2 border border-input bg-card text-left shadow-sm transition-colors hover:border-primary/40 hover:bg-accent/30 focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/25 focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-50",
-          compact ? "h-7 rounded-md pl-2.5 pr-2 text-xs" : "h-9 rounded-lg px-3 text-sm",
+          "relative z-10 flex w-full cursor-pointer items-center justify-between gap-2 border border-input bg-card text-start shadow-sm transition-colors hover:border-primary/40 hover:bg-accent/30 focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/25 focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-50",
+          compact ? "h-7 rounded-md ps-2.5 pe-2 text-xs" : "h-9 rounded-lg px-3 text-sm",
           open && "border-ring ring-2 ring-ring/25",
           isPlaceholder ? "text-muted-foreground" : "text-foreground"
         )}
@@ -753,7 +753,7 @@ export function Th({
   children: React.ReactNode;
 }) {
   const { tr } = useAuth();
-  const alignCls = align === "right" ? "text-right" : align === "center" ? "text-center" : "text-left";
+  const alignCls = align === "right" ? "text-end" : align === "center" ? "text-center" : "text-start";
   const label = typeof children === "string" ? tr(children) : children;
   if (!sortKey || !pager) {
     return <th className={cn("py-3 px-2 khmer-safe", alignCls, className)}>{label}</th>;
@@ -932,7 +932,7 @@ export function Drawer({ open, onClose, title, badge, footer, children }: { open
         aria-label={title}
         tabIndex={-1}
         onKeyDown={(e) => e.key === "Escape" && onClose()}
-        className="flex h-dvh w-full max-w-2xl flex-col border-l border-border bg-card text-card-foreground shadow-2xl outline-none"
+        className="flex h-dvh w-full max-w-2xl flex-col border-s border-border bg-card text-card-foreground shadow-2xl outline-none"
       >
         <div className="flex items-start justify-between gap-3 border-b border-border bg-muted/50 px-5 py-4">
           <div className="min-w-0">

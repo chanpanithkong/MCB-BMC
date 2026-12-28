@@ -83,7 +83,7 @@ export default function ReportsPage() {
           ) : (
             <>
               <div className="scrollbar-thin overflow-x-auto">
-                <table className="w-full text-left text-xs">
+                <table className="w-full text-start text-xs">
                   <thead><tr className="border-b border-border text-muted-foreground">{answer.columns.map((c) => <th key={c} className="px-2 py-2.5 font-semibold khmer-safe">{tr(c)}</th>)}</tr></thead>
                   <tbody className="divide-y divide-border">
                     {pager.pagedItems.map((r, i) => <tr key={i} className="align-top">{r.map((v, n) => <td key={n} className="px-2 py-2"><AnyValue value={v} /></td>)}</tr>)}

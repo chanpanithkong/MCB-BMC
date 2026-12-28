@@ -117,7 +117,7 @@ export function RowsTable({ rows }: { rows: Record<string, unknown>[] }) {
   const keys = [...new Set(rows.flatMap((r) => Object.keys(r)))].filter((k) => k !== "id" && !k.endsWith("_id"));
   return (
     <div className="scrollbar-thin overflow-x-auto rounded-lg border border-border">
-      <table className="w-full text-left text-xs">
+      <table className="w-full text-start text-xs">
         <thead className="bg-muted/50 text-muted-foreground">
           <tr>
             {keys.map((k) => (

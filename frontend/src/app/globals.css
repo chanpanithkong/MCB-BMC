@@ -290,3 +290,9 @@ html:lang(km),
   scrollbar-width: thin;
   scrollbar-color: color-mix(in oklch, var(--muted-foreground) 30%, transparent) transparent;
 }
+
+/* Languages written from right to left (FR-132): the page mirrors, a reference such as KH-007 keeps its order */
+[dir="rtl"] .lucide-chevron-right,
+[dir="rtl"] .lucide-chevron-left { scale: -1 1; }
+:where([dir="rtl"]) :where(td, dd, h2, p, span, .font-mono) { unicode-bidi: plaintext; }
+:where([dir="rtl"]) :where(td, dd, h2, p, span) { text-align: right; }

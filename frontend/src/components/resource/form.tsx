@@ -63,7 +63,7 @@ function RightsEditor({ value, onChange }: { value: [string, string][]; onChange
       <table className="w-full text-xs">
         <thead className="bg-muted/50 text-muted-foreground">
           <tr>
-            <th className="px-2.5 py-2 text-left khmer-safe">{tr("Module")}</th>
+            <th className="px-2.5 py-2 text-start khmer-safe">{tr("Module")}</th>
             {RIGHTS.map(([letter, name]) => (
               <th key={letter} className="px-2 py-2 khmer-safe">{tr(name)}</th>
             ))}

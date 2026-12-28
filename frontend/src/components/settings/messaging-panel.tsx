@@ -267,7 +267,7 @@ export function MessagingPanel() {
         <div className="overflow-x-auto">
           <table className="w-full text-sm">
             <thead>
-              <tr className="border-b border-border text-left text-xs font-semibold text-muted-foreground">
+              <tr className="border-b border-border text-start text-xs font-semibold text-muted-foreground">
                 <Th>{tr("Time")}</Th>
                 <Th>{tr("Channel")}</Th>
                 <Th>{tr("Recipient")}</Th>

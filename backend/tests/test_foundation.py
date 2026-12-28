@@ -2,6 +2,7 @@
 import uuid
 
 import pytest
+from sqlalchemy.exc import ProgrammingError
 from sqlalchemy import select, text
 
 from app.core import tenancy
@@ -131,7 +132,12 @@ async def test_input_is_checked_and_not_repeated(client, people):
 async def test_the_event_chain_shows_a_change(own_db):
     assert await check_chain(own_db) is None
     event = (await own_db.execute(select(Event).order_by(Event.seq_no).limit(1).offset(1))).scalar_one()
-    await own_db.execute(text("update events set actor_ref = 'somebody' where id = :i"), {"i": event.id.hex if own_db.get_bind().dialect.name == "sqlite" else event.id})
+    if own_db.get_bind().dialect.name != "sqlite":       # on PostgreSQL the role of the application cannot change an event at all (SEC-18)
+        with pytest.raises(ProgrammingError, match="permission denied"):
+            await own_db.execute(text("update events set actor_ref = 'somebody' where id = :i"), {"i": event.id})
+        await own_db.rollback()
+        return
+    await own_db.execute(text("update events set actor_ref = 'somebody' where id = :i"), {"i": event.id.hex})
     own_db.expunge_all()
     assert await check_chain(own_db) == event.seq_no
     await own_db.rollback()

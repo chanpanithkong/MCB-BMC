@@ -39,7 +39,7 @@ export function LanguageMenu({ className = "", align = "right" }: { className?: 
         <ChevronDown className={`size-3.5 text-muted-foreground transition-transform ${open ? "rotate-180" : ""}`} />
       </button>
       {open ? (
-        <div role="menu" aria-label={tr("Language")} className={`absolute z-50 mt-2 w-44 ${align === "right" ? "right-0" : "left-0"} space-y-0.5 rounded-xl border border-border bg-popover p-1.5 text-popover-foreground shadow-xl`}>
+        <div role="menu" aria-label={tr("Language")} className={`absolute z-50 mt-2 w-44 ${align === "right" ? "end-0" : "start-0"} space-y-0.5 rounded-xl border border-border bg-popover p-1.5 text-popover-foreground shadow-xl`}>
           {languages.map((l) => (
             <button
               key={l.code}
@@ -52,7 +52,7 @@ export function LanguageMenu({ className = "", align = "right" }: { className?: 
                 setOpen(false);
                 trigger.current?.focus();
               }}
-              className={`khmer-safe flex w-full items-center justify-between gap-2 rounded-lg px-2.5 py-2 text-left text-sm transition-colors ${
+              className={`khmer-safe flex w-full items-center justify-between gap-2 rounded-lg px-2.5 py-2 text-start text-sm transition-colors ${
                 l.code === lang ? "bg-accent font-semibold text-primary" : "hover:bg-muted/70"
               }`}
             >

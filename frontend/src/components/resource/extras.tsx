@@ -248,7 +248,7 @@ function PolicyChanges({ row }: { row: Row }) {
         <p className="text-sm text-muted-foreground khmer-safe">{tr("No obligation changes.")}</p>
       ) : (
         <div className="scrollbar-thin overflow-x-auto rounded-lg border border-border">
-          <table className="w-full text-left text-xs">
+          <table className="w-full text-start text-xs">
             <thead className="bg-muted/50 text-muted-foreground">
               <tr>{["Class", "Obligation", "Old", "New"].map((h) => <th key={h} className="px-2.5 py-2 font-semibold khmer-safe">{tr(h)}</th>)}</tr>
             </thead>
