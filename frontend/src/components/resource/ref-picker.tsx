@@ -5,6 +5,7 @@ import { Check, ChevronDown, Search, X } from "lucide-react";
 import { useAuth } from "@/components/auth-provider";
 import { cn, useDismissPopover } from "@/components/ui";
 import { apiFetch } from "@/lib/api";
+import { RESOURCES } from "@/lib/resources";
 
 export interface Choice {
   id: string;
@@ -60,6 +61,17 @@ function Picker({ path, value, label, onChange, parent, disabled, id, ariaLabel,
       clearTimeout(wait);
     };
   }, [open, q, path, parent]);
+
+  // Chosen by a link from another record: only the reference is known, so the name is looked up
+  const nameless = value !== "" && !label && known?.id !== value;
+  useEffect(() => {
+    if (!nameless || !(path in RESOURCES)) return;
+    let current = true;
+    apiFetch<Choice>(`/${path}/${value}`).then((r) => current && setKnown({ id: r.id, label: r.label })).catch(() => undefined);
+    return () => {
+      current = false;
+    };
+  }, [nameless, path, value]);
 
   const text = value ? (known?.id === value ? known.label : label) || `#${value.slice(0, 8)}` : tr(placeholder);
   return (

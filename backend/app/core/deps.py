@@ -8,7 +8,7 @@ from zoneinfo import ZoneInfo
 
 from fastapi import Depends, Request
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
-from sqlalchemy import select
+from sqlalchemy import or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
@@ -25,6 +25,16 @@ bearer_scheme = HTTPBearer(auto_error=False)
 
 
 @dataclass
+class Place:
+    """Where one grant counts: everywhere, in one district, or in a territory with everything below it."""
+
+    role: str
+    wide: bool
+    district_code: Optional[str] = None
+    territories: frozenset = frozenset()
+
+
+@dataclass
 class CurrentUser:
     user: User
     tenant: Tenant
@@ -32,6 +42,7 @@ class CurrentUser:
     session: Optional[UserSession] = None
     roles: Dict[str, Dict[str, str]] = field(default_factory=dict)       # role code -> module -> letters
     titles: Dict[str, tuple[str, Optional[str]]] = field(default_factory=dict)
+    places: list[Place] = field(default_factory=list)
 
     @property
     def id(self) -> uuid.UUID:
@@ -52,8 +63,31 @@ class CurrentUser:
         letter = LETTERS.get(action, action)
         return any(role_allows(code, letters, module, letter, resource) for code, letters in self.roles.items())
 
+    def region(self, module: str, action: str, resource: Optional[str] = None):
+        """SEC-29: None for the whole authority, else a query of the villages in which this person may do this.
+        Someone without a right to the module comes here through a form of another module; then all grants count."""
+        letter = LETTERS.get(action, action)
+        grants = [g for g in self.places if role_allows(g.role, self.roles.get(g.role, {}), module, letter, resource)] or self.places
+        if any(g.wide for g in grants):
+            return None
+        from app.models.geography import Commune, District, Village
+
+        codes, nodes = {g.district_code for g in grants if g.district_code}, {n for g in grants for n in g.territories}
+        return (select(Village.id).join(Commune, Commune.id == Village.commune_id).join(District, District.id == Commune.district_id)
+                .where(or_(District.district_code.in_(codes), Village.territory_id.in_(nodes))))
+
     def only_auditor(self) -> bool:
         return set(self.roles) == {"AUDITOR"}
+
+
+async def _with_everything_below(db: AsyncSession, top: uuid.UUID) -> set[uuid.UUID]:
+    from app.models.jurisdiction import Territory
+
+    found, level = {top}, {top}
+    while level:
+        level = set((await db.execute(select(Territory.id).where(Territory.parent_id.in_(level)))).scalars()) - found
+        found |= level
+    return found
 
 
 async def load_rights(db: AsyncSession, user: User) -> CurrentUser:
@@ -62,11 +96,13 @@ async def load_rights(db: AsyncSession, user: User) -> CurrentUser:
     zone = ZoneInfo(await db.scalar(select(SystemSetting.timezone).where(SystemSetting.tenant_id == user.tenant_id)) or "Asia/Phnom_Penh")
     me = CurrentUser(user=user, tenant=tenant, zone=zone)
     rows = await db.execute(
-        select(Role).options(selectinload(Role.permissions)).join(Grant, Grant.role_id == Role.id)
+        select(Role, Grant).options(selectinload(Role.permissions)).join(Grant, Grant.role_id == Role.id)
         .where(Grant.user_id == user.id, Grant.state == "ACTIVE", Grant.expires_on >= me.today()))
-    for role in rows.scalars().unique():
+    for role, grant in rows.unique().all():
         me.roles[role.code] = {p.module: p.letters for p in role.permissions if p.letters}
         me.titles[role.code] = (role.title, role.title_km)
+        below = frozenset(await _with_everything_below(db, grant.territory_id)) if grant.territory_id and not grant.authority_wide else frozenset()
+        me.places.append(Place(role.code, grant.authority_wide, grant.district_code, below))
     return me
 
 

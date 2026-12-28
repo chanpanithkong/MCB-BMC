@@ -135,7 +135,7 @@ async def _describe(db: AsyncSession, me: CurrentUser) -> Dict[str, Any]:
     for letters in me.roles.values():
         for module, value in letters.items():
             merged[module] = "".join(c for c in "VCUMA" if c in merged.get(module, "") + value)
-    year = (await db.execute(select(OperationYear.year_value).where(OperationYear.opens_on <= me.today(), OperationYear.closes_on >= me.today()).limit(1))).scalar_one_or_none()
+    year = (await db.execute(select(OperationYear.year_value).where(OperationYear.opens_on <= me.today(), OperationYear.closes_on >= me.today()).order_by(OperationYear.year_value).limit(1))).scalar_one_or_none()
     u = me.user
     return {
         "id": str(u.id), "username": u.username, "email": u.email, "full_name_en": u.full_name_en or u.username, "full_name_km": u.full_name_km, "phone": u.phone, "division": u.division, "position": u.position,

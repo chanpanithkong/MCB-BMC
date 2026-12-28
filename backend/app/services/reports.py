@@ -1,4 +1,4 @@
-"""Registers and reports of phase 1 (SRS Section 17): RPT-01, 02, 14, 15, 16, 17, 18, 19. Every one keeps to the rights of the reader."""
+"""Registers and reports of phases 1 and 2 (SRS Section 17): RPT-01 to 05, 14, 15, 16, 17, 18, 19. Every one keeps to the rights of the reader."""
 from dataclasses import dataclass
 from datetime import date, timedelta
 from typing import Any, Awaitable, Callable
@@ -11,12 +11,14 @@ from app.models.base import as_utc, utc_now
 from app.models.geography import Province
 from app.models.jurisdiction import Jurisdiction, LicenceClass, PolicyVersion
 from app.models.languages import LocalePack, TemplateReview
-from app.models.licensing import Template
+from app.models.licensing import Company, Customer, OperationYear, Template
 from app.models.migration import Batch
 from app.models.operations import RecoveryRun, ServiceSite
 from app.models.oversight import Event
 from app.models.privacy import Disclosure, PrivacyCase
 from app.services.documents import font_digest
+from app.resources.applicants import name_of as applicant_name
+from app.services.engine import knows_applicants
 from app.services.policy import day_start
 
 Rows = list[list[Any]]
@@ -104,9 +106,26 @@ async def _recovery(db, me, start, end) -> Rows:
     return rows
 
 
+async def _customers(db, me, start, end) -> Rows:
+    return [[str(r.id), me.tenant.office_code, *(getattr(r, n) or "" for n in ("family_kh", "given_kh", "family_en", "given_en")), str(r.dob or ""), r.gender or "", r.nationality or "", r.phone or ""]
+            for r in (await db.execute(_span(select(Customer).order_by(Customer.created_at), Customer.created_at, start, end, me))).scalars()]
+
+
+async def _companies(db, me, start, end) -> Rows:
+    rows = (await db.execute(_span(select(Company, Customer).join(Customer, Customer.id == Company.customer_id).order_by(Company.created_at), Company.created_at, start, end, me))).all()
+    return [[str(c.id), me.tenant.office_code, applicant_name(p) if knows_applicants(me) else f"#{str(p.id)[:8]}", c.trading_name] for c, p in rows]
+
+
+async def _years(db, me, start, end) -> Rows:
+    return [[str(r.id), me.tenant.office_code, r.year_value, str(r.opens_on), str(r.closes_on), r.state] for r in (await db.execute(_span(select(OperationYear).order_by(OperationYear.year_value, OperationYear.opens_on), OperationYear.created_at, start, end, me))).scalars()]
+
+
 REPORTS = {r.code: r for r in [
     Report("RPT-01", "Staff access register", "iam", ["Reference", "Office code", "Office name"], _access),
     Report("RPT-02", "Administrative geography register", "geo", ["Reference", "Authority", "Branch code", "Name (Khmer)", "Name (English)"], _geography),
+    Report("RPT-03", "Applicant register", "cus", ["Reference", "Authority", "Family name (Khmer)", "Given name (Khmer)", "Family name (English)", "Given name (English)", "Date of birth", "Gender", "Nationality", "Phone"], _customers),
+    Report("RPT-04", "Business premises register", "sit", ["Reference", "Authority", "Applicant", "Trading name"], _companies),
+    Report("RPT-05", "Application intake register", "app", ["Reference", "Authority", "Licence year", "Applications from", "Applications until", "State"], _years),
     Report("RPT-14", "Access migration register", "mig", ["Reference", "Authority", "Digest (SHA-256)", "Copied from Access"], _migration),
     Report("RPT-15", "Oversight and retention register", "aud", ["Reference", "Authority", "Actor", "Event", "Record", "Time"], _oversight, "The newest 20,000 events"),
     Report("RPT-16", "Policy coverage", "jur", ["Office", "Class", "Version", "In force from", "Until (not included)", "Approver", "Gap"], _coverage, "As of the last day of the period"),

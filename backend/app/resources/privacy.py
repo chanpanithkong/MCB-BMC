@@ -8,7 +8,7 @@ from pathlib import Path
 from typing import Any, Optional
 from zoneinfo import ZoneInfo
 
-from sqlalchemy import func, select
+from sqlalchemy import func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import get_settings
@@ -19,10 +19,11 @@ from app.models.auth import Role
 from app.models.base import as_utc, utc_now
 from app.models.jurisdiction import Jurisdiction
 from app.models.languages import NameForm
-from app.models.licensing import Address, Customer, Identity, Letter, LetterSnapshot, OperationYear
+from app.models.licensing import Address, Alias, Application, Customer, DuplicateCase, Evidence, Identity, Letter, LetterSnapshot, OperationYear, Submission
 from app.models.privacy import DataPolicy, Disclosure, DocumentAmendment, ErasureJob, PrivacyCase, ResidencyRule
 from app.resources.oversight import _expired_objects, active_hold, published_rule
 from app.services.common import emit_event
+from app.services.storage_service import delete_object
 from app.services.engine import Action, Ctx, F, Resource, plain, register
 from app.services.policy import business_deadline
 
@@ -330,7 +331,7 @@ async def _obstacle(ctx: Ctx, model, row) -> Optional[dict]:
         rule = await published_rule(ctx.db, "LETTER_SNAPSHOT")
         due = rule and (await ctx.db.execute(_expired_objects("LETTER_SNAPSHOT", rule.duration_days).where(LetterSnapshot.id == row.id))).first()
         return None if due or row.disposed else {"result": "DEFERRED", "reason": "RETENTION"}
-    running = await ctx.db.scalar(select(func.count(Letter.id)).join(OperationYear, OperationYear.id == Letter.operation_year_id).where(Letter.id.in_(letters), OperationYear.closes_on >= ctx.today()))
+    running = await ctx.db.scalar(select(func.count(Letter.id)).join(OperationYear, OperationYear.id == Letter.operation_year_id).where(Letter.id.in_(letters), or_(OperationYear.closes_on >= ctx.today(), OperationYear.year_value >= str(ctx.today().year))))
     return {"result": "DEFERRED", "reason": "LICENCE_RUNNING"} if running else None
 
 
@@ -350,7 +351,16 @@ async def erase(db: AsyncSession, ref: str) -> bool:
     for name in CUSTOMER_FIELDS:
         setattr(row, name, None)
     row.erased_at = row.erased_at or utc_now()
-    for child in (Identity, Address, NameForm):
+    cases = select(Application.id).where(Application.customer_id == key)
+    for item in (await db.execute(select(Evidence).where(Evidence.application_id.in_(cases), Evidence.state != "ERASED"))).scalars():
+        if item.object_key and not await delete_object(item.object_key, item.storage):
+            raise conflict("FILE_STORE_UNAVAILABLE", "The file store does not answer, so nothing was erased. Try again.", "កន្លែងរក្សាទុកឯកសារមិនឆ្លើយតប។ គ្មានអ្វីត្រូវបានលុបទេ។")
+        item.object_key, item.file_name, item.reject_reason, item.state, found = "", None, None, "ERASED", True
+    for item in (await db.execute(select(Submission).where(Submission.application_id.in_(cases), Submission.state != "ERASED"))).scalars():
+        item.payload, item.note, item.state, found = {}, None, "ERASED", True      # the digest stays as proof of what was there
+    for item in (await db.execute(select(DuplicateCase).where(or_(DuplicateCase.customer_id == key, DuplicateCase.other_ref == key)))).scalars():
+        item.reason, item.notes = "•••", None
+    for child in (Identity, Address, NameForm, Alias):
         for item in (await db.execute(select(child).where(child.customer_id == key))).scalars():
             await db.delete(item)
             found = True

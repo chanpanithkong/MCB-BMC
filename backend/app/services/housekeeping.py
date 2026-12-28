@@ -8,11 +8,15 @@ from app.api.v1.notifications import notify
 from app.core import tenancy
 from app.models.auth import Grant, IdempotencyKey, Notification, RefreshToken, UserSession
 from app.models.base import as_utc, utc_now
+from app.models.licensing import Evidence
 from app.models.privacy import PrivacyCase
 from app.resources.operations import check_data_regions
 from app.resources.oversight import check_chain, schedule_disposals
 from app.resources.privacy import reapply_erasures
+from app.services import attachments
 from app.services.backups import check_backups
+from app.services.common import emit_event
+from app.services.storage_service import delete_object, load_object
 from app.services.writer import renew_lease
 
 logger = logging.getLogger("app.worker")
@@ -33,6 +37,25 @@ async def _remind(db, now: datetime) -> None:
         await once(f"Grants end soon ({week.year}-W{week.week:02d})", f"{ending} grants end within a week.", severity="WARNING", href="/grants", role_code="ADMINISTRATOR", category="system")
 
 
+async def scan_waiting_files(db) -> int:
+    """Files that came in while the malware scanner did not answer."""
+    done = 0
+    for row in (await db.execute(select(Evidence).where(Evidence.scan_result == attachments.NOT_SCANNED, Evidence.state == "DRAFT").order_by(Evidence.created_at).limit(20))).scalars().all():
+        data = await load_object(row.object_key, row.storage)
+        if data is None:
+            continue
+        result, note = await attachments.scan(data)
+        if result == attachments.NOT_SCANNED:
+            break
+        row.scan_result, done = result, done + 1
+        if result == attachments.INFECTED:
+            await delete_object(row.object_key, row.storage)
+            row.object_key, row.state, row.reject_reason = "", "REJECTED", f"Malware: {note}"
+            await notify(db, title="A file with malware was refused", message=f"{note}. Application {str(row.application_id)[:8]}.", severity="WARNING", role_code="OPERATIONS_LEAD", category="incident")
+        await emit_event(db, "evidence.scanned", f"evidence:{row.id}", "system", {"scan_result": result})
+    return done
+
+
 async def housekeeping(now: datetime | None = None) -> None:
     now = now or utc_now()
     tenants = await tenancy.all_tenant_ids()
@@ -42,6 +65,7 @@ async def housekeeping(now: datetime | None = None) -> None:
                 await renew_lease(db)
                 await db.commit()
                 await _remind(db, now)
+                await scan_waiting_files(db)
                 if at == 0:
                     await check_backups(db, now)       # alerts about the installation go to its first authority
                 if _daily.get(tenant_id) != now.date():

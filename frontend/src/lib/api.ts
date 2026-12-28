@@ -1,6 +1,6 @@
 import { getCurrentLang } from "@/lib/i18n";
 
-const API_BASE = process.env.NEXT_PUBLIC_API_URL || "/api/v1";
+export const API_BASE = process.env.NEXT_PUBLIC_API_URL || "/api/v1";
 
 export function getAccessToken(): string | null {
   if (typeof window === "undefined") return null;

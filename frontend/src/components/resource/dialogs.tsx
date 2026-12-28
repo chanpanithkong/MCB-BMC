@@ -21,11 +21,11 @@ function useKey() {
 
 const asError = (e: unknown) => (e instanceof ApiError ? e : new ApiError(0, "ERR", e instanceof Error ? e.message : String(e)));
 
-export function RecordDialog({ path, row, onClose, onSaved }: { path: string; row: Row | null; onClose: () => void; onSaved: (row: Row) => void }) {
+export function RecordDialog({ path, row, preset, onClose, onSaved }: { path: string; row: Row | null; preset?: Record<string, string>; onClose: () => void; onSaved: (row: Row) => void }) {
   const { tr } = useAuth();
   const def = RESOURCES[path];
   const fields = def.fields.filter((f) => f.write && (!row || f.edit));
-  const [start, setStart] = useState<{ row: Row | null; draft: Draft }>({ row, draft: emptyDraft(fields, row) });
+  const [start, setStart] = useState<{ row: Row | null; draft: Draft }>({ row, draft: { ...emptyDraft(fields, row), ...(row ? {} : preset) } });
   const [draft, setDraft] = useState<Draft>(start.draft);
   const [latest, setLatest] = useState<Row | null>(null);
   const [error, setError] = useState<ApiError | null>(null);
@@ -190,4 +190,4 @@ export function ActionDialog({ path, row, action, onClose, onDone }: { path: str
 }
 
 /** Steps that take something away from somebody or cannot be undone. */
-const DANGEROUS = new Set(["users/suspend", "grants/expire", "sessions/revoke", "jurisdictions/suspend", "disposals/confirm", "erasure-jobs/execute", "identity-providers/disconnect", "service-sites/promote-site"]);
+const DANGEROUS = new Set(["site-changes/apply", "applications/take-back", "evidence/reject", "operation-years/close", "users/suspend", "grants/expire", "sessions/revoke", "jurisdictions/suspend", "disposals/confirm", "erasure-jobs/execute", "identity-providers/disconnect", "service-sites/promote-site"]);

@@ -90,6 +90,22 @@ async def load_object(object_key: str, storage_backend: str) -> bytes | None:
     return None
 
 
+async def delete_object(object_key: str, storage_backend: str) -> bool:
+    """True when the file is gone. Erasures and refused files must not leave a copy behind."""
+    s = get_settings()
+    if storage_backend == "MINIO":
+        scheme = "https" if s.MINIO_ENDPOINT.startswith("https://") else "http"
+        host = s.MINIO_ENDPOINT.replace("http://", "").replace("https://", "").rstrip("/")
+        try:
+            async with httpx.AsyncClient(timeout=8.0) as client:
+                hdrs = _s3_headers("DELETE", host, f"/{BUCKET}/{object_key}", b"", s.MINIO_ACCESS_KEY, s.MINIO_SECRET_KEY)
+                return (await client.delete(f"{scheme}://{host}/{BUCKET}/{object_key}", headers=hdrs)).status_code in (200, 204, 404)
+        except httpx.HTTPError:
+            return False
+    (Path(s.UPLOAD_DIR) / object_key).unlink(missing_ok=True)
+    return True
+
+
 def generate_presigned_url(object_key: str, expires_seconds: int = 900) -> str | None:
     """SEC-005: Generate a 15-minute AWS SigV4 presigned GET URL for MinIO/S3 objects."""
     s = get_settings()

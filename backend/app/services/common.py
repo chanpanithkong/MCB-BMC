@@ -18,7 +18,7 @@ request_id: ContextVar[str] = ContextVar("request_id", default="")
 
 # Never written to the audit trail or an event (SEC-24, SEC-31, FR-111)
 SENSITIVE = {"password", "password_hash", "mfa_secret", "nid", "national_id", "dob", "phone", "display_name", "search_aliases", "family_kh", "given_kh",
-             "family_en", "given_en", "correction", "longest_name", "longest_address", "secret", "requester_evidence", "recipient_ref"}
+             "family_en", "given_en", "correction", "longest_name", "longest_address", "nid_ciphertext", "nid_match_key", "spelling", "house_no", "payload", "file_name", "secret", "requester_evidence", "recipient_ref"}
 
 
 async def get_system_settings(db: AsyncSession) -> SystemSetting:

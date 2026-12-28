@@ -950,6 +950,2550 @@
    }
   ]
  },
+ "events": {
+  "module": "aud",
+  "title": "Events",
+  "purpose": "Correlate a letter issue with decision and actor without logging national numbers.",
+  "ui": "UI-AUD-01",
+  "states": [],
+  "creatable": false,
+  "patch": false,
+  "editable": [
+   "DRAFT"
+  ],
+  "initial": "DRAFT",
+  "order": "-seq_no",
+  "fields": [
+   {
+    "name": "seq_no",
+    "label": "Number",
+    "kind": "int",
+    "required": true,
+    "listed": true,
+    "write": true,
+    "edit": true
+   },
+   {
+    "name": "occurred_at",
+    "label": "Time",
+    "kind": "time",
+    "required": true,
+    "listed": true,
+    "write": true,
+    "edit": true
+   },
+   {
+    "name": "event_type",
+    "label": "Event",
+    "kind": "text",
+    "required": true,
+    "listed": true,
+    "write": true,
+    "edit": true,
+    "max": 80
+   },
+   {
+    "name": "actor_ref",
+    "label": "Actor",
+    "kind": "text",
+    "required": true,
+    "listed": true,
+    "write": true,
+    "edit": true,
+    "max": 60
+   },
+   {
+    "name": "object_ref",
+    "label": "Record",
+    "kind": "text",
+    "required": true,
+    "listed": true,
+    "write": true,
+    "edit": true,
+    "max": 120
+   },
+   {
+    "name": "request_ref",
+    "label": "Request",
+    "kind": "text",
+    "required": true,
+    "listed": false,
+    "write": true,
+    "edit": true,
+    "max": 200
+   },
+   {
+    "name": "details",
+    "label": "Details",
+    "kind": "map",
+    "required": true,
+    "listed": false,
+    "write": true,
+    "edit": true
+   },
+   {
+    "name": "previous_digest",
+    "label": "Digest before",
+    "kind": "text",
+    "required": true,
+    "listed": false,
+    "write": true,
+    "edit": true,
+    "max": 200
+   },
+   {
+    "name": "digest",
+    "label": "Digest",
+    "kind": "text",
+    "required": true,
+    "listed": false,
+    "write": true,
+    "edit": true,
+    "max": 200
+   }
+  ],
+  "actions": [
+   {
+    "name": "verify",
+    "label": "Verify",
+    "letter": "M",
+    "states": null,
+    "help": "Checks every digest from the first event to this one.",
+    "params": []
+   }
+  ]
+ },
+ "access-reviews": {
+  "module": "aud",
+  "title": "Access reviews",
+  "purpose": "Flag grants retained after a division transfer.",
+  "ui": "UI-AUD-02",
+  "states": [
+   "DRAFT",
+   "COMPLETED"
+  ],
+  "creatable": true,
+  "patch": true,
+  "editable": [
+   "DRAFT"
+  ],
+  "initial": "DRAFT",
+  "order": "-created_at",
+  "fields": [
+   {
+    "name": "user_id",
+    "label": "User",
+    "kind": "text",
+    "required": true,
+    "listed": true,
+    "write": true,
+    "edit": false,
+    "ref": "users",
+    "max": 200
+   },
+   {
+    "name": "reviewer_ref",
+    "label": "Reviewer",
+    "kind": "text",
+    "required": false,
+    "listed": true,
+    "write": false,
+    "edit": false,
+    "max": 200
+   },
+   {
+    "name": "outcome",
+    "label": "Outcome",
+    "kind": "text",
+    "required": false,
+    "listed": true,
+    "write": false,
+    "edit": false,
+    "max": 200
+   },
+   {
+    "name": "notes",
+    "label": "Notes",
+    "kind": "long",
+    "required": false,
+    "listed": false,
+    "write": true,
+    "edit": true
+   }
+  ],
+  "actions": [
+   {
+    "name": "complete",
+    "label": "Complete",
+    "letter": "M",
+    "states": [
+     "DRAFT"
+    ],
+    "help": "Decides about grants that date from an earlier division.",
+    "params": [
+     {
+      "name": "decision",
+      "label": "Decision",
+      "kind": "text",
+      "required": true,
+      "listed": true,
+      "write": true,
+      "edit": true,
+      "options": [
+       "WITHDRAW",
+       "RETAIN"
+      ],
+      "max": 200
+     },
+     {
+      "name": "notes",
+      "label": "Notes",
+      "kind": "long",
+      "required": false,
+      "listed": true,
+      "write": true,
+      "edit": true
+     }
+    ]
+   }
+  ]
+ },
+ "holds": {
+  "module": "aud",
+  "title": "Holds",
+  "purpose": "Prevent disposal during an active records hold.",
+  "ui": "UI-AUD-03",
+  "states": [
+   "DRAFT",
+   "PLACED",
+   "RELEASED"
+  ],
+  "creatable": true,
+  "patch": true,
+  "editable": [
+   "DRAFT"
+  ],
+  "initial": "DRAFT",
+  "order": "-created_at",
+  "fields": [
+   {
+    "name": "letter_id",
+    "label": "Letter",
+    "kind": "text",
+    "required": true,
+    "listed": true,
+    "write": true,
+    "edit": false,
+    "ref": "letters",
+    "max": 200
+   },
+   {
+    "name": "reason",
+    "label": "Reason",
+    "kind": "long",
+    "required": true,
+    "listed": true,
+    "write": true,
+    "edit": true
+   },
+   {
+    "name": "starts_on",
+    "label": "From",
+    "kind": "day",
+    "required": true,
+    "listed": true,
+    "write": true,
+    "edit": true
+   },
+   {
+    "name": "released_on",
+    "label": "Released on",
+    "kind": "day",
+    "required": false,
+    "listed": true,
+    "write": false,
+    "edit": false
+   }
+  ],
+  "actions": [
+   {
+    "name": "place",
+    "label": "Place",
+    "letter": "M",
+    "states": [
+     "DRAFT"
+    ],
+    "help": "From now on nothing of this letter is removed.",
+    "params": []
+   },
+   {
+    "name": "release",
+    "label": "Release",
+    "letter": "M",
+    "states": [
+     "PLACED"
+    ],
+    "help": "",
+    "params": [
+     {
+      "name": "reason",
+      "label": "Reason",
+      "kind": "long",
+      "required": true,
+      "listed": true,
+      "write": true,
+      "edit": true
+     }
+    ]
+   }
+  ]
+ },
+ "retention-rules": {
+  "module": "aud",
+  "title": "Retention rules",
+  "purpose": "Disable automatic deletion until a retention schedule is approved.",
+  "ui": "UI-AUD-04",
+  "states": [
+   "DRAFT",
+   "PUBLISHED",
+   "SUPERSEDED"
+  ],
+  "creatable": true,
+  "patch": true,
+  "editable": [
+   "DRAFT"
+  ],
+  "initial": "DRAFT",
+  "order": "-created_at",
+  "fields": [
+   {
+    "name": "record_kind",
+    "label": "Kind of record",
+    "kind": "text",
+    "required": true,
+    "listed": true,
+    "write": true,
+    "edit": true,
+    "options": [
+     "LETTER_SNAPSHOT",
+     "SOURCE_ROW"
+    ],
+    "max": 30
+   },
+   {
+    "name": "duration_days",
+    "label": "Keep for (days)",
+    "kind": "int",
+    "required": false,
+    "listed": true,
+    "write": true,
+    "edit": true,
+    "min": 1
+   },
+   {
+    "name": "basis_ref",
+    "label": "Legal basis",
+    "kind": "text",
+    "required": false,
+    "listed": true,
+    "write": true,
+    "edit": true,
+    "max": 200
+   }
+  ],
+  "actions": [
+   {
+    "name": "publish",
+    "label": "Publish",
+    "letter": "M",
+    "states": [
+     "DRAFT"
+    ],
+    "help": "Only a published rule with a duration lets records be scheduled for removal.",
+    "params": []
+   }
+  ]
+ },
+ "disposals": {
+  "module": "aud",
+  "title": "Disposals",
+  "purpose": "Recheck active holds immediately before removal.",
+  "ui": "UI-AUD-05",
+  "states": [
+   "SCHEDULED",
+   "REMOVED",
+   "CANCELLED"
+  ],
+  "creatable": true,
+  "patch": false,
+  "editable": [
+   "DRAFT"
+  ],
+  "initial": "SCHEDULED",
+  "order": "-created_at",
+  "fields": [
+   {
+    "name": "retention_rule_id",
+    "label": "Retention rule",
+    "kind": "text",
+    "required": true,
+    "listed": true,
+    "write": true,
+    "edit": true,
+    "ref": "retention-rules",
+    "max": 200
+   },
+   {
+    "name": "object_ref",
+    "label": "Record",
+    "kind": "text",
+    "required": true,
+    "listed": true,
+    "write": true,
+    "edit": true,
+    "help": "letter_snapshots:<id> or source_rows:<id>",
+    "max": 120
+   },
+   {
+    "name": "authorized_by",
+    "label": "Confirmed by",
+    "kind": "text",
+    "required": false,
+    "listed": true,
+    "write": false,
+    "edit": false,
+    "max": 200
+   },
+   {
+    "name": "hold_id",
+    "label": "Hold",
+    "kind": "text",
+    "required": false,
+    "listed": true,
+    "write": false,
+    "edit": false,
+    "ref": "holds",
+    "max": 200
+   }
+  ],
+  "actions": [
+   {
+    "name": "confirm",
+    "label": "Confirm removal",
+    "letter": "M",
+    "states": [
+     "SCHEDULED"
+    ],
+    "help": "Checks holds and the period again, then removes the contents for good. The digest stays.",
+    "params": []
+   }
+  ]
+ },
+ "data-policies": {
+  "module": "gov",
+  "title": "Data policies",
+  "purpose": "Associate each collected field with an approved purpose, role scope and retention trigger.",
+  "ui": "UI-GOV-01",
+  "states": [
+   "DRAFT",
+   "PUBLISHED",
+   "SUPERSEDED"
+  ],
+  "creatable": true,
+  "patch": true,
+  "editable": [
+   "DRAFT"
+  ],
+  "initial": "DRAFT",
+  "order": "-created_at",
+  "fields": [
+   {
+    "name": "jurisdiction_id",
+    "label": "Office",
+    "kind": "text",
+    "required": true,
+    "listed": true,
+    "write": true,
+    "edit": false,
+    "ref": "jurisdictions",
+    "max": 200
+   },
+   {
+    "name": "purpose_code",
+    "label": "Purpose",
+    "kind": "text",
+    "required": true,
+    "listed": true,
+    "write": true,
+    "edit": true,
+    "help": "Capital letters, such as LICENSING",
+    "max": 40
+   },
+   {
+    "name": "field_scope",
+    "label": "Approved fields",
+    "kind": "tags",
+    "required": true,
+    "listed": true,
+    "write": true,
+    "edit": true,
+    "help": "Field names such as given_en"
+   },
+   {
+    "name": "required_fields",
+    "label": "Required fields",
+    "kind": "tags",
+    "required": false,
+    "listed": false,
+    "write": true,
+    "edit": true
+   },
+   {
+    "name": "allowed_roles",
+    "label": "Roles",
+    "kind": "tags",
+    "required": true,
+    "listed": false,
+    "write": true,
+    "edit": true
+   },
+   {
+    "name": "retention_trigger",
+    "label": "Retention starts at",
+    "kind": "text",
+    "required": true,
+    "listed": true,
+    "write": true,
+    "edit": true,
+    "options": [
+     "LICENCE_END",
+     "CASE_CLOSED",
+     "COLLECTED"
+    ],
+    "max": 40
+   },
+   {
+    "name": "duration_days",
+    "label": "Keep for (days)",
+    "kind": "int",
+    "required": true,
+    "listed": true,
+    "write": true,
+    "edit": true,
+    "min": 1
+   },
+   {
+    "name": "basis_ref",
+    "label": "Legal basis",
+    "kind": "text",
+    "required": false,
+    "listed": true,
+    "write": true,
+    "edit": true,
+    "max": 200
+   }
+  ],
+  "actions": [
+   {
+    "name": "publish",
+    "label": "Publish",
+    "letter": "M",
+    "states": [
+     "DRAFT"
+    ],
+    "help": "Intake offers only fields of published policies.",
+    "params": []
+   }
+  ]
+ },
+ "residency-rules": {
+  "module": "gov",
+  "title": "Residency rules",
+  "purpose": "Apply approved location restrictions to primary storage, object copies, logs, queues and backups.",
+  "ui": "UI-GOV-02",
+  "states": [
+   "DRAFT",
+   "ENFORCED",
+   "SUPERSEDED"
+  ],
+  "creatable": true,
+  "patch": true,
+  "editable": [
+   "DRAFT"
+  ],
+  "initial": "DRAFT",
+  "order": "-created_at",
+  "fields": [
+   {
+    "name": "jurisdiction_id",
+    "label": "Office",
+    "kind": "text",
+    "required": true,
+    "listed": true,
+    "write": true,
+    "edit": false,
+    "ref": "jurisdictions",
+    "max": 200
+   },
+   {
+    "name": "dataset_type",
+    "label": "Data",
+    "kind": "text",
+    "required": true,
+    "listed": true,
+    "write": true,
+    "edit": true,
+    "options": [
+     "primary",
+     "objects",
+     "logs",
+     "queues",
+     "backups"
+    ],
+    "max": 20
+   },
+   {
+    "name": "allowed_regions",
+    "label": "Permitted regions",
+    "kind": "tags",
+    "required": true,
+    "listed": true,
+    "write": true,
+    "edit": true,
+    "help": "Such as KH-PNH"
+   },
+   {
+    "name": "provider_ref",
+    "label": "Provider",
+    "kind": "text",
+    "required": true,
+    "listed": true,
+    "write": true,
+    "edit": true,
+    "max": 200
+   },
+   {
+    "name": "effective_at",
+    "label": "In force from",
+    "kind": "time",
+    "required": true,
+    "listed": true,
+    "write": true,
+    "edit": true
+   }
+  ],
+  "actions": [
+   {
+    "name": "enforce",
+    "label": "Enforce",
+    "letter": "M",
+    "states": [
+     "DRAFT"
+    ],
+    "help": "",
+    "params": []
+   },
+   {
+    "name": "check",
+    "label": "Check a region",
+    "letter": "M",
+    "states": [
+     "ENFORCED"
+    ],
+    "help": "Refuses and reports a region that is not permitted.",
+    "params": [
+     {
+      "name": "region",
+      "label": "Region",
+      "kind": "text",
+      "required": true,
+      "listed": true,
+      "write": true,
+      "edit": true,
+      "max": 30
+     }
+    ]
+   }
+  ]
+ },
+ "privacy-cases": {
+  "module": "gov",
+  "title": "Privacy cases",
+  "purpose": "Verify the requester and compute the review deadline using the approved local calendar.",
+  "ui": "UI-GOV-03",
+  "states": [
+   "RECEIVED",
+   "VERIFIED",
+   "DECIDED",
+   "DELIVERED",
+   "CLOSED"
+  ],
+  "creatable": true,
+  "patch": true,
+  "editable": [
+   "RECEIVED"
+  ],
+  "initial": "RECEIVED",
+  "order": "deadline_at",
+  "fields": [
+   {
+    "name": "customer_id",
+    "label": "Applicant",
+    "kind": "text",
+    "required": true,
+    "listed": true,
+    "write": true,
+    "edit": false,
+    "ref": "customers",
+    "max": 200
+   },
+   {
+    "name": "jurisdiction_id",
+    "label": "Office",
+    "kind": "text",
+    "required": true,
+    "listed": true,
+    "write": true,
+    "edit": false,
+    "ref": "jurisdictions",
+    "max": 200
+   },
+   {
+    "name": "request_type",
+    "label": "Request",
+    "kind": "text",
+    "required": true,
+    "listed": true,
+    "write": true,
+    "edit": true,
+    "options": [
+     "ACCESS",
+     "CORRECTION",
+     "ERASURE",
+     "OBJECTION"
+    ],
+    "max": 20
+   },
+   {
+    "name": "received_at",
+    "label": "Received",
+    "kind": "time",
+    "required": false,
+    "listed": true,
+    "write": true,
+    "edit": false,
+    "help": "Now when empty"
+   },
+   {
+    "name": "deadline_at",
+    "label": "Answer until",
+    "kind": "time",
+    "required": true,
+    "listed": true,
+    "write": false,
+    "edit": false
+   },
+   {
+    "name": "verified_at",
+    "label": "Verified",
+    "kind": "time",
+    "required": false,
+    "listed": false,
+    "write": false,
+    "edit": false
+   },
+   {
+    "name": "requester_evidence",
+    "label": "Evidence of the requester",
+    "kind": "text",
+    "required": false,
+    "listed": false,
+    "write": false,
+    "edit": false,
+    "max": 200
+   },
+   {
+    "name": "decision_ref",
+    "label": "Decision",
+    "kind": "text",
+    "required": false,
+    "listed": true,
+    "write": false,
+    "edit": false,
+    "max": 200
+   }
+  ],
+  "actions": [
+   {
+    "name": "review",
+    "label": "Next step",
+    "letter": "M",
+    "states": [
+     "RECEIVED",
+     "VERIFIED",
+     "DECIDED",
+     "DELIVERED"
+    ],
+    "help": "Verify the person, decide, deliver, close. An issued letter stays as it is; a correction is recorded next to it.",
+    "params": [
+     {
+      "name": "step",
+      "label": "Step",
+      "kind": "text",
+      "required": true,
+      "listed": true,
+      "write": true,
+      "edit": true,
+      "options": [
+       "VERIFY",
+       "DECIDE",
+       "DELIVER",
+       "CLOSE",
+       "REFUSE"
+      ],
+      "max": 200
+     },
+     {
+      "name": "evidence",
+      "label": "Evidence of the requester",
+      "kind": "text",
+      "required": false,
+      "listed": true,
+      "write": true,
+      "edit": true,
+      "max": 200
+     },
+     {
+      "name": "decision_ref",
+      "label": "Decision",
+      "kind": "text",
+      "required": false,
+      "listed": true,
+      "write": true,
+      "edit": true,
+      "max": 200
+     },
+     {
+      "name": "letter_snapshot_id",
+      "label": "Issued letter to correct",
+      "kind": "text",
+      "required": false,
+      "listed": true,
+      "write": true,
+      "edit": true,
+      "ref": "letter-snapshots",
+      "max": 200
+     },
+     {
+      "name": "correction",
+      "label": "Corrected spelling",
+      "kind": "long",
+      "required": false,
+      "listed": true,
+      "write": true,
+      "edit": true
+     }
+    ]
+   }
+  ]
+ },
+ "disclosures": {
+  "module": "gov",
+  "title": "Disclosures",
+  "purpose": "Release only fields approved for the verified recipient through a short-lived grant.",
+  "ui": "UI-GOV-04",
+  "states": [
+   "DRAFT",
+   "RELEASED",
+   "CONSUMED",
+   "WITHDRAWN"
+  ],
+  "creatable": true,
+  "patch": false,
+  "editable": [
+   "DRAFT"
+  ],
+  "initial": "DRAFT",
+  "order": "-created_at",
+  "fields": [
+   {
+    "name": "privacy_case_id",
+    "label": "Privacy case",
+    "kind": "text",
+    "required": true,
+    "listed": true,
+    "write": true,
+    "edit": true,
+    "ref": "privacy-cases",
+    "max": 200
+   },
+   {
+    "name": "purpose_code",
+    "label": "Purpose",
+    "kind": "text",
+    "required": true,
+    "listed": true,
+    "write": true,
+    "edit": true,
+    "max": 40
+   },
+   {
+    "name": "recipient_ref",
+    "label": "Recipient",
+    "kind": "text",
+    "required": true,
+    "listed": true,
+    "write": true,
+    "edit": true,
+    "max": 200
+   },
+   {
+    "name": "requested_fields",
+    "label": "Requested fields",
+    "kind": "tags",
+    "required": true,
+    "listed": false,
+    "write": true,
+    "edit": true,
+    "help": "Field names such as given_en"
+   },
+   {
+    "name": "manifest_digest",
+    "label": "Manifest digest",
+    "kind": "text",
+    "required": true,
+    "listed": false,
+    "write": false,
+    "edit": false,
+    "max": 200
+   },
+   {
+    "name": "expires_at",
+    "label": "Link works until",
+    "kind": "time",
+    "required": false,
+    "listed": true,
+    "write": false,
+    "edit": false
+   },
+   {
+    "name": "consumed_at",
+    "label": "Collected",
+    "kind": "time",
+    "required": false,
+    "listed": true,
+    "write": false,
+    "edit": false
+   },
+   {
+    "name": "released_by",
+    "label": "Released by",
+    "kind": "text",
+    "required": false,
+    "listed": false,
+    "write": false,
+    "edit": false,
+    "ref": "users",
+    "max": 200
+   }
+  ],
+  "actions": [
+   {
+    "name": "release-data",
+    "label": "Release",
+    "letter": "A",
+    "states": [
+     "DRAFT"
+    ],
+    "help": "By a second privacy officer. The link is shown once and works once, for 15 minutes at most.",
+    "params": [
+     {
+      "name": "minutes",
+      "label": "Link works for (minutes)",
+      "kind": "int",
+      "required": true,
+      "listed": true,
+      "write": true,
+      "edit": true,
+      "default": 15,
+      "min": 1
+     }
+    ]
+   }
+  ]
+ },
+ "erasure-jobs": {
+  "module": "gov",
+  "title": "Erasure jobs",
+  "purpose": "Recheck the retention trigger and active holds immediately before deleting eligible personal data.",
+  "ui": "UI-GOV-05",
+  "states": [
+   "DRAFT",
+   "PARTIAL",
+   "EXECUTED"
+  ],
+  "creatable": true,
+  "patch": true,
+  "editable": [
+   "DRAFT"
+  ],
+  "initial": "DRAFT",
+  "order": "-created_at",
+  "fields": [
+   {
+    "name": "privacy_case_id",
+    "label": "Privacy case",
+    "kind": "text",
+    "required": true,
+    "listed": true,
+    "write": true,
+    "edit": false,
+    "ref": "privacy-cases",
+    "max": 200
+   },
+   {
+    "name": "scheduled_at",
+    "label": "Planned for",
+    "kind": "time",
+    "required": true,
+    "listed": true,
+    "write": true,
+    "edit": true
+   },
+   {
+    "name": "object_refs",
+    "label": "Records",
+    "kind": "tags",
+    "required": true,
+    "listed": false,
+    "write": true,
+    "edit": false,
+    "help": "customers:<id>, name_forms:<id> or letter_snapshots:<id>"
+   },
+   {
+    "name": "outcome",
+    "label": "Outcome",
+    "kind": "text",
+    "required": false,
+    "listed": true,
+    "write": false,
+    "edit": false,
+    "max": 200
+   },
+   {
+    "name": "hold_id",
+    "label": "Hold",
+    "kind": "text",
+    "required": false,
+    "listed": true,
+    "write": false,
+    "edit": false,
+    "ref": "holds",
+    "max": 200
+   },
+   {
+    "name": "proof_ref",
+    "label": "Proof",
+    "kind": "text",
+    "required": false,
+    "listed": false,
+    "write": false,
+    "edit": false,
+    "max": 200
+   }
+  ],
+  "actions": [
+   {
+    "name": "execute",
+    "label": "Execute",
+    "letter": "M",
+    "states": [
+     "DRAFT",
+     "PARTIAL"
+    ],
+    "help": "By a second person. Checks holds and retention for every record, then erases for good.",
+    "params": []
+   }
+  ]
+ },
+ "customers": {
+  "module": "cus",
+  "title": "Customers",
+  "purpose": "Flag a future birth date without imposing an age threshold.",
+  "ui": "UI-CUS-01",
+  "states": [
+   "DRAFT",
+   "CHECKED",
+   "LEGACY"
+  ],
+  "creatable": true,
+  "patch": true,
+  "editable": [
+   "DRAFT",
+   "CHECKED",
+   "LEGACY"
+  ],
+  "initial": "DRAFT",
+  "order": "-created_at",
+  "fields": [
+   {
+    "name": "family_kh",
+    "label": "Family name (Khmer)",
+    "kind": "text",
+    "required": false,
+    "listed": true,
+    "write": true,
+    "edit": true,
+    "max": 200
+   },
+   {
+    "name": "given_kh",
+    "label": "Given name (Khmer)",
+    "kind": "text",
+    "required": false,
+    "listed": true,
+    "write": true,
+    "edit": true,
+    "max": 200
+   },
+   {
+    "name": "family_en",
+    "label": "Family name (English)",
+    "kind": "text",
+    "required": false,
+    "listed": true,
+    "write": true,
+    "edit": true,
+    "max": 200
+   },
+   {
+    "name": "given_en",
+    "label": "Given name (English)",
+    "kind": "text",
+    "required": false,
+    "listed": true,
+    "write": true,
+    "edit": true,
+    "max": 200
+   },
+   {
+    "name": "dob",
+    "label": "Date of birth",
+    "kind": "day",
+    "required": false,
+    "listed": true,
+    "write": true,
+    "edit": true
+   },
+   {
+    "name": "gender",
+    "label": "Gender",
+    "kind": "text",
+    "required": false,
+    "listed": false,
+    "write": true,
+    "edit": true,
+    "options": [
+     "FEMALE",
+     "MALE",
+     "OTHER"
+    ],
+    "max": 20
+   },
+   {
+    "name": "nationality",
+    "label": "Nationality",
+    "kind": "text",
+    "required": false,
+    "listed": false,
+    "write": true,
+    "edit": true,
+    "max": 60
+   },
+   {
+    "name": "phone",
+    "label": "Phone",
+    "kind": "text",
+    "required": false,
+    "listed": false,
+    "write": true,
+    "edit": true,
+    "help": "Two people may share a number; they stay two records.",
+    "max": 40
+   }
+  ],
+  "actions": [
+   {
+    "name": "check",
+    "label": "Check",
+    "letter": "M",
+    "states": [
+     "DRAFT",
+     "LEGACY",
+     "CHECKED"
+    ],
+    "help": "Checks the birth date and the required fields, and names possible duplicates.",
+    "params": []
+   }
+  ]
+ },
+ "identities": {
+  "module": "cus",
+  "title": "Identities",
+  "purpose": "Compare normalized identity keys within the authority without exposing full numbers.",
+  "ui": "UI-CUS-02",
+  "states": [
+   "DRAFT",
+   "MATCHED",
+   "LEGACY"
+  ],
+  "creatable": true,
+  "patch": true,
+  "editable": [
+   "DRAFT",
+   "MATCHED",
+   "LEGACY"
+  ],
+  "initial": "DRAFT",
+  "order": "-created_at",
+  "fields": [
+   {
+    "name": "customer_id",
+    "label": "Applicant",
+    "kind": "text",
+    "required": true,
+    "listed": true,
+    "write": true,
+    "edit": false,
+    "ref": "customers",
+    "max": 200
+   },
+   {
+    "name": "national_id",
+    "label": "Identity number",
+    "kind": "text",
+    "required": true,
+    "listed": false,
+    "write": true,
+    "edit": true,
+    "help": "Stored encrypted. Afterwards only the last three digits are shown.",
+    "max": 40,
+    "secret": true
+   },
+   {
+    "name": "nid_hint",
+    "label": "Number",
+    "kind": "text",
+    "required": false,
+    "listed": true,
+    "write": false,
+    "edit": false,
+    "max": 200
+   }
+  ],
+  "actions": [
+   {
+    "name": "match",
+    "label": "Match",
+    "letter": "M",
+    "states": [
+     "DRAFT",
+     "MATCHED",
+     "LEGACY"
+    ],
+    "help": "Looks for the same number at other applicants of this authority. A hit opens a duplicate case.",
+    "params": []
+   }
+  ]
+ },
+ "addresses": {
+  "module": "cus",
+  "title": "Addresses",
+  "purpose": "Maintain birth and current residence as independent paths.",
+  "ui": "UI-CUS-03",
+  "states": [
+   "DRAFT",
+   "CONFIRMED",
+   "SUPERSEDED",
+   "UNVERIFIED"
+  ],
+  "creatable": true,
+  "patch": true,
+  "editable": [
+   "DRAFT",
+   "UNVERIFIED"
+  ],
+  "initial": "DRAFT",
+  "order": "-created_at",
+  "fields": [
+   {
+    "name": "customer_id",
+    "label": "Applicant",
+    "kind": "text",
+    "required": true,
+    "listed": true,
+    "write": true,
+    "edit": false,
+    "ref": "customers",
+    "max": 200
+   },
+   {
+    "name": "address_kind",
+    "label": "Kind",
+    "kind": "text",
+    "required": true,
+    "listed": true,
+    "write": true,
+    "edit": false,
+    "options": [
+     "CURRENT",
+     "BIRTH"
+    ],
+    "help": "Birth place and residence are kept apart.",
+    "max": 20
+   },
+   {
+    "name": "village_id",
+    "label": "Village",
+    "kind": "text",
+    "required": false,
+    "listed": true,
+    "write": true,
+    "edit": true,
+    "ref": "villages",
+    "max": 200
+   },
+   {
+    "name": "house_no",
+    "label": "House no.",
+    "kind": "text",
+    "required": false,
+    "listed": true,
+    "write": true,
+    "edit": true,
+    "max": 60
+   },
+   {
+    "name": "street_no",
+    "label": "Street no.",
+    "kind": "text",
+    "required": false,
+    "listed": true,
+    "write": true,
+    "edit": true,
+    "max": 60
+   },
+   {
+    "name": "group_no",
+    "label": "Group no.",
+    "kind": "text",
+    "required": false,
+    "listed": false,
+    "write": true,
+    "edit": true,
+    "max": 60
+   }
+  ],
+  "actions": [
+   {
+    "name": "confirm",
+    "label": "Confirm",
+    "letter": "M",
+    "states": [
+     "DRAFT",
+     "UNVERIFIED"
+    ],
+    "help": "Replaces the confirmed address of the same kind. The other kind stays as it is.",
+    "params": []
+   }
+  ]
+ },
+ "aliases": {
+  "module": "cus",
+  "title": "Aliases",
+  "purpose": "Find alternate English spellings without replacing Khmer legal names.",
+  "ui": "UI-CUS-04",
+  "states": [
+   "DRAFT",
+   "INDEXED"
+  ],
+  "creatable": true,
+  "patch": true,
+  "editable": [
+   "DRAFT",
+   "INDEXED"
+  ],
+  "initial": "DRAFT",
+  "order": "-created_at",
+  "fields": [
+   {
+    "name": "customer_id",
+    "label": "Applicant",
+    "kind": "text",
+    "required": true,
+    "listed": true,
+    "write": true,
+    "edit": false,
+    "ref": "customers",
+    "max": 200
+   },
+   {
+    "name": "spelling",
+    "label": "Spelling",
+    "kind": "text",
+    "required": true,
+    "listed": true,
+    "write": true,
+    "edit": true,
+    "help": "Only for searching. It is never printed.",
+    "max": 300
+   },
+   {
+    "name": "locale",
+    "label": "Language",
+    "kind": "text",
+    "required": true,
+    "listed": true,
+    "write": true,
+    "edit": true,
+    "help": "Language tag, such as km, en or zh-Hans",
+    "default": "en",
+    "max": 20
+   }
+  ],
+  "actions": [
+   {
+    "name": "index",
+    "label": "Index",
+    "letter": "M",
+    "states": [
+     "DRAFT"
+    ],
+    "help": "From now on a search for this spelling finds the applicant.",
+    "params": []
+   }
+  ]
+ },
+ "duplicate-cases": {
+  "module": "cus",
+  "title": "Duplicate cases",
+  "purpose": "Require a recorded decision before linking suspected duplicates.",
+  "ui": "UI-CUS-05",
+  "states": [
+   "DRAFT",
+   "RESOLVED"
+  ],
+  "creatable": true,
+  "patch": true,
+  "editable": [
+   "DRAFT"
+  ],
+  "initial": "DRAFT",
+  "order": "-created_at",
+  "fields": [
+   {
+    "name": "customer_id",
+    "label": "Applicant",
+    "kind": "text",
+    "required": true,
+    "listed": true,
+    "write": true,
+    "edit": false,
+    "ref": "customers",
+    "help": "The record that goes on when both are one person.",
+    "max": 200
+   },
+   {
+    "name": "other_ref",
+    "label": "Other applicant",
+    "kind": "text",
+    "required": true,
+    "listed": true,
+    "write": true,
+    "edit": false,
+    "ref": "customers",
+    "max": 200
+   },
+   {
+    "name": "reason",
+    "label": "Reason",
+    "kind": "long",
+    "required": true,
+    "listed": true,
+    "write": true,
+    "edit": true,
+    "help": "Why somebody suspects one person"
+   },
+   {
+    "name": "outcome",
+    "label": "Decision",
+    "kind": "text",
+    "required": false,
+    "listed": true,
+    "write": false,
+    "edit": false,
+    "options": [
+     "SAME_PERSON",
+     "DIFFERENT_PEOPLE"
+    ],
+    "max": 20
+   },
+   {
+    "name": "notes",
+    "label": "Notes",
+    "kind": "long",
+    "required": false,
+    "listed": false,
+    "write": false,
+    "edit": false
+   }
+  ],
+  "actions": [
+   {
+    "name": "resolve",
+    "label": "Resolve",
+    "letter": "M",
+    "states": [
+     "DRAFT"
+    ],
+    "help": "Until this decision both applicants stay apart.",
+    "params": [
+     {
+      "name": "decision",
+      "label": "Decision",
+      "kind": "text",
+      "required": true,
+      "listed": true,
+      "write": true,
+      "edit": true,
+      "options": [
+       "DIFFERENT_PEOPLE",
+       "SAME_PERSON"
+      ],
+      "max": 20
+     },
+     {
+      "name": "notes",
+      "label": "Notes",
+      "kind": "long",
+      "required": true,
+      "listed": true,
+      "write": true,
+      "edit": true,
+      "help": "What was compared, such as both identity cards"
+     }
+    ]
+   }
+  ]
+ },
+ "companies": {
+  "module": "sit",
+  "title": "Companies",
+  "purpose": "Preserve the exact business name used on the application.",
+  "ui": "UI-SIT-01",
+  "states": [
+   "DRAFT",
+   "VERIFIED",
+   "LEGACY"
+  ],
+  "creatable": true,
+  "patch": true,
+  "editable": [
+   "DRAFT",
+   "VERIFIED",
+   "LEGACY"
+  ],
+  "initial": "DRAFT",
+  "order": "-created_at",
+  "fields": [
+   {
+    "name": "customer_id",
+    "label": "Applicant",
+    "kind": "text",
+    "required": true,
+    "listed": true,
+    "write": true,
+    "edit": false,
+    "ref": "customers",
+    "max": 200
+   },
+   {
+    "name": "trading_name",
+    "label": "Trading name",
+    "kind": "text",
+    "required": true,
+    "listed": true,
+    "write": true,
+    "edit": true,
+    "help": "Exactly as on the application, with every space.",
+    "max": 300
+   }
+  ],
+  "actions": [
+   {
+    "name": "verify",
+    "label": "Verify",
+    "letter": "M",
+    "states": [
+     "DRAFT",
+     "LEGACY"
+    ],
+    "help": "Confirms the name letter by letter.",
+    "params": [
+     {
+      "name": "as_written",
+      "label": "Name as on the application",
+      "kind": "text",
+      "required": false,
+      "listed": true,
+      "write": true,
+      "edit": true,
+      "help": "Type it once more to compare every character.",
+      "max": 300
+     }
+    ]
+   }
+  ]
+ },
+ "stores": {
+  "module": "sit",
+  "title": "Stores",
+  "purpose": "Retain separate Khmer and English stall numbers.",
+  "ui": "UI-SIT-02",
+  "states": [
+   "DRAFT",
+   "CHECKED",
+   "LEGACY"
+  ],
+  "creatable": true,
+  "patch": true,
+  "editable": [
+   "DRAFT",
+   "LEGACY"
+  ],
+  "initial": "DRAFT",
+  "order": "-created_at",
+  "fields": [
+   {
+    "name": "company_id",
+    "label": "Company",
+    "kind": "text",
+    "required": true,
+    "listed": true,
+    "write": true,
+    "edit": false,
+    "ref": "companies",
+    "max": 200
+   },
+   {
+    "name": "store_no_en",
+    "label": "Stall no. (English)",
+    "kind": "text",
+    "required": false,
+    "listed": true,
+    "write": true,
+    "edit": true,
+    "help": "As printed, such as 007",
+    "max": 60
+   },
+   {
+    "name": "store_no_kh",
+    "label": "Stall no. (Khmer)",
+    "kind": "text",
+    "required": false,
+    "listed": true,
+    "write": true,
+    "edit": true,
+    "help": "As printed, such as ០០៧",
+    "max": 60
+   },
+   {
+    "name": "village_id",
+    "label": "Village",
+    "kind": "text",
+    "required": false,
+    "listed": true,
+    "write": true,
+    "edit": true,
+    "ref": "villages",
+    "max": 200
+   },
+   {
+    "name": "local_numbers",
+    "label": "Stall no. in other languages",
+    "kind": "map",
+    "required": false,
+    "listed": false,
+    "write": true,
+    "edit": true,
+    "help": "Language tag and number"
+   }
+  ],
+  "actions": [
+   {
+    "name": "check",
+    "label": "Check",
+    "letter": "M",
+    "states": [
+     "DRAFT",
+     "LEGACY"
+    ],
+    "help": "Checks both stall numbers and the village. After that the store moves only through a site change.",
+    "params": []
+   }
+  ]
+ },
+ "site-addresses": {
+  "module": "sit",
+  "title": "Site addresses",
+  "purpose": "Block certification when either required address rendering is absent.",
+  "ui": "UI-SIT-03",
+  "states": [
+   "DRAFT",
+   "CONFIRMED",
+   "SUPERSEDED"
+  ],
+  "creatable": true,
+  "patch": true,
+  "editable": [
+   "DRAFT"
+  ],
+  "initial": "DRAFT",
+  "order": "-created_at",
+  "fields": [
+   {
+    "name": "store_id",
+    "label": "Store",
+    "kind": "text",
+    "required": true,
+    "listed": true,
+    "write": true,
+    "edit": false,
+    "ref": "stores",
+    "max": 200
+   },
+   {
+    "name": "line_kh",
+    "label": "Address line (Khmer)",
+    "kind": "text",
+    "required": false,
+    "listed": true,
+    "write": true,
+    "edit": true,
+    "max": 500
+   },
+   {
+    "name": "line_en",
+    "label": "Address line (English)",
+    "kind": "text",
+    "required": false,
+    "listed": true,
+    "write": true,
+    "edit": true,
+    "max": 500
+   },
+   {
+    "name": "localized_lines",
+    "label": "Address line in other languages",
+    "kind": "map",
+    "required": false,
+    "listed": false,
+    "write": true,
+    "edit": true,
+    "help": "Language tag and address"
+   },
+   {
+    "name": "location_version",
+    "label": "Location version",
+    "kind": "int",
+    "required": true,
+    "listed": true,
+    "write": false,
+    "edit": false
+   }
+  ],
+  "actions": [
+   {
+    "name": "confirm",
+    "label": "Confirm",
+    "letter": "M",
+    "states": [
+     "DRAFT"
+    ],
+    "help": "Needs the address in every official language. Without it no certificate can be made.",
+    "params": []
+   }
+  ]
+ },
+ "site-changes": {
+  "module": "sit",
+  "title": "Site changes",
+  "purpose": "Version relocation independently from the owner's residence.",
+  "ui": "UI-SIT-04",
+  "states": [
+   "DRAFT",
+   "APPLIED"
+  ],
+  "creatable": true,
+  "patch": true,
+  "editable": [
+   "DRAFT"
+  ],
+  "initial": "DRAFT",
+  "order": "-created_at",
+  "fields": [
+   {
+    "name": "store_id",
+    "label": "Store",
+    "kind": "text",
+    "required": true,
+    "listed": true,
+    "write": true,
+    "edit": false,
+    "ref": "stores",
+    "max": 200
+   },
+   {
+    "name": "effective_on",
+    "label": "Effective on",
+    "kind": "day",
+    "required": true,
+    "listed": true,
+    "write": true,
+    "edit": true
+   },
+   {
+    "name": "new_village_id",
+    "label": "New village",
+    "kind": "text",
+    "required": true,
+    "listed": true,
+    "write": true,
+    "edit": true,
+    "ref": "villages",
+    "max": 200
+   },
+   {
+    "name": "new_store_no_en",
+    "label": "New stall no. (English)",
+    "kind": "text",
+    "required": false,
+    "listed": false,
+    "write": true,
+    "edit": true,
+    "help": "Empty when it stays the same",
+    "max": 60
+   },
+   {
+    "name": "new_store_no_kh",
+    "label": "New stall no. (Khmer)",
+    "kind": "text",
+    "required": false,
+    "listed": false,
+    "write": true,
+    "edit": true,
+    "help": "Empty when it stays the same",
+    "max": 60
+   },
+   {
+    "name": "reason",
+    "label": "Reason",
+    "kind": "long",
+    "required": true,
+    "listed": true,
+    "write": true,
+    "edit": true
+   },
+   {
+    "name": "location_version",
+    "label": "Location version",
+    "kind": "int",
+    "required": false,
+    "listed": true,
+    "write": false,
+    "edit": false
+   }
+  ],
+  "actions": [
+   {
+    "name": "apply",
+    "label": "Apply",
+    "letter": "M",
+    "states": [
+     "DRAFT"
+    ],
+    "help": "Moves the store. Inspections and address lines of the old place stop counting.",
+    "params": []
+   }
+  ]
+ },
+ "site-checks": {
+  "module": "sit",
+  "title": "Site checks",
+  "purpose": "Record premises findings against the inspected location version.",
+  "ui": "UI-SIT-05",
+  "states": [
+   "DRAFT",
+   "COMPLETED",
+   "INVALIDATED"
+  ],
+  "creatable": true,
+  "patch": true,
+  "editable": [
+   "DRAFT"
+  ],
+  "initial": "DRAFT",
+  "order": "-created_at",
+  "fields": [
+   {
+    "name": "store_id",
+    "label": "Store",
+    "kind": "text",
+    "required": true,
+    "listed": true,
+    "write": true,
+    "edit": false,
+    "ref": "stores",
+    "max": 200
+   },
+   {
+    "name": "checked_on",
+    "label": "Inspected on",
+    "kind": "day",
+    "required": true,
+    "listed": true,
+    "write": true,
+    "edit": true
+   },
+   {
+    "name": "outcome",
+    "label": "Outcome",
+    "kind": "text",
+    "required": true,
+    "listed": true,
+    "write": true,
+    "edit": true,
+    "options": [
+     "PASSED",
+     "CONDITIONS",
+     "FAILED"
+    ],
+    "max": 20
+   },
+   {
+    "name": "notes",
+    "label": "Findings",
+    "kind": "long",
+    "required": false,
+    "listed": false,
+    "write": true,
+    "edit": true
+   },
+   {
+    "name": "location_version",
+    "label": "Location version",
+    "kind": "int",
+    "required": true,
+    "listed": true,
+    "write": false,
+    "edit": false
+   }
+  ],
+  "actions": [
+   {
+    "name": "complete",
+    "label": "Complete",
+    "letter": "M",
+    "states": [
+     "DRAFT"
+    ],
+    "help": "Binds the finding to the present location. A later move makes it invalid.",
+    "params": []
+   }
+  ]
+ },
+ "operation-years": {
+  "module": "app",
+  "title": "Operation years",
+  "purpose": "Reject overlapping submission windows for the same licence year.",
+  "ui": "UI-APP-01",
+  "states": [
+   "DRAFT",
+   "OPEN",
+   "CLOSED",
+   "LEGACY"
+  ],
+  "creatable": true,
+  "patch": true,
+  "editable": [
+   "DRAFT"
+  ],
+  "initial": "DRAFT",
+  "order": "-year_value",
+  "fields": [
+   {
+    "name": "jurisdiction_id",
+    "label": "Office",
+    "kind": "text",
+    "required": false,
+    "listed": true,
+    "write": true,
+    "edit": true,
+    "ref": "jurisdictions",
+    "max": 200
+   },
+   {
+    "name": "year_value",
+    "label": "Licence year",
+    "kind": "text",
+    "required": true,
+    "listed": true,
+    "write": true,
+    "edit": true,
+    "help": "Four digits, such as 2027",
+    "max": 4
+   },
+   {
+    "name": "opens_on",
+    "label": "Applications from",
+    "kind": "day",
+    "required": true,
+    "listed": true,
+    "write": true,
+    "edit": true
+   },
+   {
+    "name": "closes_on",
+    "label": "Applications until",
+    "kind": "day",
+    "required": true,
+    "listed": true,
+    "write": true,
+    "edit": true
+   }
+  ],
+  "actions": [
+   {
+    "name": "open",
+    "label": "Open",
+    "letter": "M",
+    "states": [
+     "DRAFT"
+    ],
+    "help": "From the first to the last day of this window applications can be submitted.",
+    "params": []
+   },
+   {
+    "name": "close",
+    "label": "Close",
+    "letter": "M",
+    "states": [
+     "OPEN"
+    ],
+    "help": "Ends the window today. Submitted applications go on.",
+    "params": []
+   }
+  ]
+ },
+ "applications": {
+  "module": "app",
+  "title": "Applications",
+  "purpose": "Require an open year and a store belonging to the applicant.",
+  "ui": "UI-APP-02",
+  "states": [
+   "DRAFT",
+   "SUBMITTED",
+   "RETURNED",
+   "REVIEWED",
+   "APPROVED",
+   "ISSUED",
+   "REFUSED"
+  ],
+  "creatable": true,
+  "patch": true,
+  "editable": [
+   "DRAFT",
+   "RETURNED"
+  ],
+  "initial": "DRAFT",
+  "order": "-created_at",
+  "fields": [
+   {
+    "name": "customer_id",
+    "label": "Applicant",
+    "kind": "text",
+    "required": true,
+    "listed": true,
+    "write": true,
+    "edit": false,
+    "ref": "customers",
+    "max": 200
+   },
+   {
+    "name": "store_id",
+    "label": "Store",
+    "kind": "text",
+    "required": true,
+    "listed": true,
+    "write": true,
+    "edit": true,
+    "ref": "stores",
+    "max": 200
+   },
+   {
+    "name": "operation_year_id",
+    "label": "Licence year",
+    "kind": "text",
+    "required": true,
+    "listed": true,
+    "write": true,
+    "edit": true,
+    "ref": "operation-years",
+    "max": 200
+   },
+   {
+    "name": "request_kind",
+    "label": "Request",
+    "kind": "text",
+    "required": true,
+    "listed": true,
+    "write": true,
+    "edit": true,
+    "options": [
+     "NEW",
+     "RENEWAL"
+    ],
+    "max": 20
+   },
+   {
+    "name": "submitted_at",
+    "label": "Submitted",
+    "kind": "time",
+    "required": false,
+    "listed": true,
+    "write": false,
+    "edit": false
+   },
+   {
+    "name": "checklist_version",
+    "label": "Checklist version",
+    "kind": "int",
+    "required": false,
+    "listed": false,
+    "write": false,
+    "edit": false
+   },
+   {
+    "name": "return_reason",
+    "label": "Reason of the return",
+    "kind": "long",
+    "required": false,
+    "listed": false,
+    "write": false,
+    "edit": false
+   }
+  ],
+  "actions": [
+   {
+    "name": "submit",
+    "label": "Submit",
+    "letter": "M",
+    "states": [
+     "DRAFT",
+     "RETURNED"
+    ],
+    "help": "Freezes a revision and hands it to the reviewers. Needs an open year, a store of the applicant and all mandatory evidence.",
+    "params": [
+     {
+      "name": "note",
+      "label": "Note",
+      "kind": "long",
+      "required": false,
+      "listed": true,
+      "write": true,
+      "edit": true,
+      "help": "After a correction: what was changed"
+     }
+    ]
+   },
+   {
+    "name": "take-back",
+    "label": "Take back",
+    "letter": "M",
+    "states": [
+     "SUBMITTED"
+    ],
+    "help": "For a correction. The frozen revision stays, the next submission makes a new one.",
+    "params": [
+     {
+      "name": "reason",
+      "label": "Reason",
+      "kind": "long",
+      "required": true,
+      "listed": true,
+      "write": true,
+      "edit": true
+     }
+    ]
+   }
+  ]
+ },
+ "requirements": {
+  "module": "app",
+  "title": "Requirements",
+  "purpose": "Version separate new and renewal checklists.",
+  "ui": "UI-APP-03",
+  "states": [
+   "DRAFT",
+   "PUBLISHED",
+   "SUPERSEDED"
+  ],
+  "creatable": true,
+  "patch": true,
+  "editable": [
+   "DRAFT"
+  ],
+  "initial": "DRAFT",
+  "order": "item_code",
+  "fields": [
+   {
+    "name": "operation_year_id",
+    "label": "Licence year",
+    "kind": "text",
+    "required": true,
+    "listed": true,
+    "write": true,
+    "edit": false,
+    "ref": "operation-years",
+    "max": 200
+   },
+   {
+    "name": "request_kind",
+    "label": "Request",
+    "kind": "text",
+    "required": true,
+    "listed": true,
+    "write": true,
+    "edit": false,
+    "options": [
+     "NEW",
+     "RENEWAL"
+    ],
+    "max": 20
+   },
+   {
+    "name": "item_code",
+    "label": "Item",
+    "kind": "text",
+    "required": true,
+    "listed": true,
+    "write": true,
+    "edit": true,
+    "help": "Capital letters, such as IDENTITY or PRIOR_LETTER",
+    "max": 40
+   },
+   {
+    "name": "name_en",
+    "label": "Name (English)",
+    "kind": "text",
+    "required": true,
+    "listed": true,
+    "write": true,
+    "edit": true,
+    "max": 200
+   },
+   {
+    "name": "name_kh",
+    "label": "Name (Khmer)",
+    "kind": "text",
+    "required": true,
+    "listed": true,
+    "write": true,
+    "edit": true,
+    "max": 200
+   },
+   {
+    "name": "mandatory",
+    "label": "Mandatory",
+    "kind": "bool",
+    "required": false,
+    "listed": false,
+    "write": true,
+    "edit": true,
+    "default": true
+   },
+   {
+    "name": "from_version",
+    "label": "From version",
+    "kind": "int",
+    "required": false,
+    "listed": true,
+    "write": false,
+    "edit": false
+   },
+   {
+    "name": "until_version",
+    "label": "Until version (not included)",
+    "kind": "int",
+    "required": false,
+    "listed": false,
+    "write": false,
+    "edit": false
+   }
+  ],
+  "actions": [
+   {
+    "name": "publish",
+    "label": "Publish",
+    "letter": "M",
+    "states": [
+     "DRAFT"
+    ],
+    "help": "Publishes all drafts of this year and kind together as the next version of the list.",
+    "params": []
+   },
+   {
+    "name": "end",
+    "label": "Take off the list",
+    "letter": "M",
+    "states": [
+     "PUBLISHED"
+    ],
+    "help": "The next version goes without this item. Submitted applications keep their list.",
+    "params": []
+   }
+  ]
+ },
+ "evidence": {
+  "module": "app",
+  "title": "Evidence",
+  "purpose": "Bind a clean attachment to exactly one checklist position.",
+  "ui": "UI-APP-04",
+  "states": [
+   "DRAFT",
+   "ACCEPTED",
+   "REJECTED",
+   "SUPERSEDED",
+   "ERASED"
+  ],
+  "creatable": true,
+  "patch": true,
+  "editable": [],
+  "initial": "DRAFT",
+  "order": "-created_at",
+  "fields": [
+   {
+    "name": "application_id",
+    "label": "Application",
+    "kind": "text",
+    "required": true,
+    "listed": true,
+    "write": true,
+    "edit": false,
+    "ref": "applications",
+    "max": 200
+   },
+   {
+    "name": "requirement_id",
+    "label": "Checklist position",
+    "kind": "text",
+    "required": true,
+    "listed": true,
+    "write": true,
+    "edit": false,
+    "ref": "requirements",
+    "max": 200
+   },
+   {
+    "name": "file_name",
+    "label": "File",
+    "kind": "text",
+    "required": false,
+    "listed": true,
+    "write": false,
+    "edit": false,
+    "max": 200
+   },
+   {
+    "name": "scan_result",
+    "label": "Malware scan",
+    "kind": "text",
+    "required": true,
+    "listed": true,
+    "write": false,
+    "edit": false,
+    "options": [
+     "CLEAN",
+     "INFECTED",
+     "NOT_SCANNED"
+    ],
+    "max": 200
+   },
+   {
+    "name": "size_bytes",
+    "label": "Size (bytes)",
+    "kind": "int",
+    "required": true,
+    "listed": true,
+    "write": false,
+    "edit": false
+   },
+   {
+    "name": "content_type",
+    "label": "File type",
+    "kind": "text",
+    "required": true,
+    "listed": false,
+    "write": false,
+    "edit": false,
+    "max": 200
+   },
+   {
+    "name": "object_key",
+    "label": "Storage key",
+    "kind": "text",
+    "required": true,
+    "listed": false,
+    "write": false,
+    "edit": false,
+    "max": 200
+   },
+   {
+    "name": "digest",
+    "label": "Digest (SHA-256)",
+    "kind": "text",
+    "required": true,
+    "listed": false,
+    "write": false,
+    "edit": false,
+    "max": 200
+   },
+   {
+    "name": "reject_reason",
+    "label": "Reason of the refusal",
+    "kind": "long",
+    "required": false,
+    "listed": false,
+    "write": false,
+    "edit": false
+   }
+  ],
+  "actions": [
+   {
+    "name": "accept",
+    "label": "Accept",
+    "letter": "M",
+    "states": [
+     "DRAFT"
+    ],
+    "help": "Open the file first. It then counts for this position and replaces the one before.",
+    "params": []
+   },
+   {
+    "name": "reject",
+    "label": "Refuse",
+    "letter": "M",
+    "states": [
+     "DRAFT",
+     "ACCEPTED"
+    ],
+    "help": "The position stays open until another file is accepted.",
+    "params": [
+     {
+      "name": "reason",
+      "label": "Reason",
+      "kind": "long",
+      "required": true,
+      "listed": true,
+      "write": true,
+      "edit": true
+     }
+    ]
+   }
+  ]
+ },
+ "submissions": {
+  "module": "app",
+  "title": "Submissions",
+  "purpose": "Capture the submitted revision and prevent subsequent edits to it.",
+  "ui": "UI-APP-05",
+  "states": [
+   "DRAFT",
+   "FROZEN",
+   "ERASED"
+  ],
+  "creatable": true,
+  "patch": false,
+  "editable": [
+   "DRAFT"
+  ],
+  "initial": "DRAFT",
+  "order": "-created_at",
+  "fields": [
+   {
+    "name": "application_id",
+    "label": "Application",
+    "kind": "text",
+    "required": true,
+    "listed": true,
+    "write": true,
+    "edit": true,
+    "ref": "applications",
+    "max": 200
+   },
+   {
+    "name": "revision_no",
+    "label": "Revision",
+    "kind": "int",
+    "required": true,
+    "listed": true,
+    "write": false,
+    "edit": false
+   },
+   {
+    "name": "submitted_by",
+    "label": "Submitted by",
+    "kind": "text",
+    "required": true,
+    "listed": true,
+    "write": false,
+    "edit": false,
+    "max": 200
+   },
+   {
+    "name": "note",
+    "label": "Note",
+    "kind": "long",
+    "required": false,
+    "listed": false,
+    "write": true,
+    "edit": true,
+    "help": "After a correction: what was changed"
+   },
+   {
+    "name": "digest",
+    "label": "Digest (SHA-256)",
+    "kind": "text",
+    "required": false,
+    "listed": true,
+    "write": false,
+    "edit": false,
+    "max": 200
+   }
+  ],
+  "actions": [
+   {
+    "name": "freeze",
+    "label": "Freeze",
+    "letter": "M",
+    "states": [
+     "DRAFT"
+    ],
+    "help": "Submits the application with this revision. From then on nobody can change the revision.",
+    "params": []
+   }
+  ]
+ },
  "jurisdictions": {
   "module": "jur",
   "title": "Jurisdictions",
@@ -2137,1072 +4681,6 @@
      "RENDERED"
     ],
     "help": "By a registrar who did not make it.",
-    "params": []
-   }
-  ]
- },
- "events": {
-  "module": "aud",
-  "title": "Events",
-  "purpose": "Correlate a letter issue with decision and actor without logging national numbers.",
-  "ui": "UI-AUD-01",
-  "states": [],
-  "creatable": false,
-  "patch": false,
-  "editable": [
-   "DRAFT"
-  ],
-  "initial": "DRAFT",
-  "order": "-seq_no",
-  "fields": [
-   {
-    "name": "seq_no",
-    "label": "Number",
-    "kind": "int",
-    "required": true,
-    "listed": true,
-    "write": true,
-    "edit": true
-   },
-   {
-    "name": "occurred_at",
-    "label": "Time",
-    "kind": "time",
-    "required": true,
-    "listed": true,
-    "write": true,
-    "edit": true
-   },
-   {
-    "name": "event_type",
-    "label": "Event",
-    "kind": "text",
-    "required": true,
-    "listed": true,
-    "write": true,
-    "edit": true,
-    "max": 80
-   },
-   {
-    "name": "actor_ref",
-    "label": "Actor",
-    "kind": "text",
-    "required": true,
-    "listed": true,
-    "write": true,
-    "edit": true,
-    "max": 60
-   },
-   {
-    "name": "object_ref",
-    "label": "Record",
-    "kind": "text",
-    "required": true,
-    "listed": true,
-    "write": true,
-    "edit": true,
-    "max": 120
-   },
-   {
-    "name": "request_ref",
-    "label": "Request",
-    "kind": "text",
-    "required": true,
-    "listed": false,
-    "write": true,
-    "edit": true,
-    "max": 200
-   },
-   {
-    "name": "details",
-    "label": "Details",
-    "kind": "map",
-    "required": true,
-    "listed": false,
-    "write": true,
-    "edit": true
-   },
-   {
-    "name": "previous_digest",
-    "label": "Digest before",
-    "kind": "text",
-    "required": true,
-    "listed": false,
-    "write": true,
-    "edit": true,
-    "max": 200
-   },
-   {
-    "name": "digest",
-    "label": "Digest",
-    "kind": "text",
-    "required": true,
-    "listed": false,
-    "write": true,
-    "edit": true,
-    "max": 200
-   }
-  ],
-  "actions": [
-   {
-    "name": "verify",
-    "label": "Verify",
-    "letter": "M",
-    "states": null,
-    "help": "Checks every digest from the first event to this one.",
-    "params": []
-   }
-  ]
- },
- "access-reviews": {
-  "module": "aud",
-  "title": "Access reviews",
-  "purpose": "Flag grants retained after a division transfer.",
-  "ui": "UI-AUD-02",
-  "states": [
-   "DRAFT",
-   "COMPLETED"
-  ],
-  "creatable": true,
-  "patch": true,
-  "editable": [
-   "DRAFT"
-  ],
-  "initial": "DRAFT",
-  "order": "-created_at",
-  "fields": [
-   {
-    "name": "user_id",
-    "label": "User",
-    "kind": "text",
-    "required": true,
-    "listed": true,
-    "write": true,
-    "edit": false,
-    "ref": "users",
-    "max": 200
-   },
-   {
-    "name": "reviewer_ref",
-    "label": "Reviewer",
-    "kind": "text",
-    "required": false,
-    "listed": true,
-    "write": false,
-    "edit": false,
-    "max": 200
-   },
-   {
-    "name": "outcome",
-    "label": "Outcome",
-    "kind": "text",
-    "required": false,
-    "listed": true,
-    "write": false,
-    "edit": false,
-    "max": 200
-   },
-   {
-    "name": "notes",
-    "label": "Notes",
-    "kind": "long",
-    "required": false,
-    "listed": false,
-    "write": true,
-    "edit": true
-   }
-  ],
-  "actions": [
-   {
-    "name": "complete",
-    "label": "Complete",
-    "letter": "M",
-    "states": [
-     "DRAFT"
-    ],
-    "help": "Decides about grants that date from an earlier division.",
-    "params": [
-     {
-      "name": "decision",
-      "label": "Decision",
-      "kind": "text",
-      "required": true,
-      "listed": true,
-      "write": true,
-      "edit": true,
-      "options": [
-       "WITHDRAW",
-       "RETAIN"
-      ],
-      "max": 200
-     },
-     {
-      "name": "notes",
-      "label": "Notes",
-      "kind": "long",
-      "required": false,
-      "listed": true,
-      "write": true,
-      "edit": true
-     }
-    ]
-   }
-  ]
- },
- "holds": {
-  "module": "aud",
-  "title": "Holds",
-  "purpose": "Prevent disposal during an active records hold.",
-  "ui": "UI-AUD-03",
-  "states": [
-   "DRAFT",
-   "PLACED",
-   "RELEASED"
-  ],
-  "creatable": true,
-  "patch": true,
-  "editable": [
-   "DRAFT"
-  ],
-  "initial": "DRAFT",
-  "order": "-created_at",
-  "fields": [
-   {
-    "name": "letter_id",
-    "label": "Letter",
-    "kind": "text",
-    "required": true,
-    "listed": true,
-    "write": true,
-    "edit": false,
-    "ref": "letters",
-    "max": 200
-   },
-   {
-    "name": "reason",
-    "label": "Reason",
-    "kind": "long",
-    "required": true,
-    "listed": true,
-    "write": true,
-    "edit": true
-   },
-   {
-    "name": "starts_on",
-    "label": "From",
-    "kind": "day",
-    "required": true,
-    "listed": true,
-    "write": true,
-    "edit": true
-   },
-   {
-    "name": "released_on",
-    "label": "Released on",
-    "kind": "day",
-    "required": false,
-    "listed": true,
-    "write": false,
-    "edit": false
-   }
-  ],
-  "actions": [
-   {
-    "name": "place",
-    "label": "Place",
-    "letter": "M",
-    "states": [
-     "DRAFT"
-    ],
-    "help": "From now on nothing of this letter is removed.",
-    "params": []
-   },
-   {
-    "name": "release",
-    "label": "Release",
-    "letter": "M",
-    "states": [
-     "PLACED"
-    ],
-    "help": "",
-    "params": [
-     {
-      "name": "reason",
-      "label": "Reason",
-      "kind": "long",
-      "required": true,
-      "listed": true,
-      "write": true,
-      "edit": true
-     }
-    ]
-   }
-  ]
- },
- "retention-rules": {
-  "module": "aud",
-  "title": "Retention rules",
-  "purpose": "Disable automatic deletion until a retention schedule is approved.",
-  "ui": "UI-AUD-04",
-  "states": [
-   "DRAFT",
-   "PUBLISHED",
-   "SUPERSEDED"
-  ],
-  "creatable": true,
-  "patch": true,
-  "editable": [
-   "DRAFT"
-  ],
-  "initial": "DRAFT",
-  "order": "-created_at",
-  "fields": [
-   {
-    "name": "record_kind",
-    "label": "Kind of record",
-    "kind": "text",
-    "required": true,
-    "listed": true,
-    "write": true,
-    "edit": true,
-    "options": [
-     "LETTER_SNAPSHOT",
-     "SOURCE_ROW"
-    ],
-    "max": 30
-   },
-   {
-    "name": "duration_days",
-    "label": "Keep for (days)",
-    "kind": "int",
-    "required": false,
-    "listed": true,
-    "write": true,
-    "edit": true,
-    "min": 1
-   },
-   {
-    "name": "basis_ref",
-    "label": "Legal basis",
-    "kind": "text",
-    "required": false,
-    "listed": true,
-    "write": true,
-    "edit": true,
-    "max": 200
-   }
-  ],
-  "actions": [
-   {
-    "name": "publish",
-    "label": "Publish",
-    "letter": "M",
-    "states": [
-     "DRAFT"
-    ],
-    "help": "Only a published rule with a duration lets records be scheduled for removal.",
-    "params": []
-   }
-  ]
- },
- "disposals": {
-  "module": "aud",
-  "title": "Disposals",
-  "purpose": "Recheck active holds immediately before removal.",
-  "ui": "UI-AUD-05",
-  "states": [
-   "SCHEDULED",
-   "REMOVED",
-   "CANCELLED"
-  ],
-  "creatable": true,
-  "patch": false,
-  "editable": [
-   "DRAFT"
-  ],
-  "initial": "SCHEDULED",
-  "order": "-created_at",
-  "fields": [
-   {
-    "name": "retention_rule_id",
-    "label": "Retention rule",
-    "kind": "text",
-    "required": true,
-    "listed": true,
-    "write": true,
-    "edit": true,
-    "ref": "retention-rules",
-    "max": 200
-   },
-   {
-    "name": "object_ref",
-    "label": "Record",
-    "kind": "text",
-    "required": true,
-    "listed": true,
-    "write": true,
-    "edit": true,
-    "help": "letter_snapshots:<id> or source_rows:<id>",
-    "max": 120
-   },
-   {
-    "name": "authorized_by",
-    "label": "Confirmed by",
-    "kind": "text",
-    "required": false,
-    "listed": true,
-    "write": false,
-    "edit": false,
-    "max": 200
-   },
-   {
-    "name": "hold_id",
-    "label": "Hold",
-    "kind": "text",
-    "required": false,
-    "listed": true,
-    "write": false,
-    "edit": false,
-    "ref": "holds",
-    "max": 200
-   }
-  ],
-  "actions": [
-   {
-    "name": "confirm",
-    "label": "Confirm removal",
-    "letter": "M",
-    "states": [
-     "SCHEDULED"
-    ],
-    "help": "Checks holds and the period again, then removes the contents for good. The digest stays.",
-    "params": []
-   }
-  ]
- },
- "data-policies": {
-  "module": "gov",
-  "title": "Data policies",
-  "purpose": "Associate each collected field with an approved purpose, role scope and retention trigger.",
-  "ui": "UI-GOV-01",
-  "states": [
-   "DRAFT",
-   "PUBLISHED",
-   "SUPERSEDED"
-  ],
-  "creatable": true,
-  "patch": true,
-  "editable": [
-   "DRAFT"
-  ],
-  "initial": "DRAFT",
-  "order": "-created_at",
-  "fields": [
-   {
-    "name": "jurisdiction_id",
-    "label": "Office",
-    "kind": "text",
-    "required": true,
-    "listed": true,
-    "write": true,
-    "edit": false,
-    "ref": "jurisdictions",
-    "max": 200
-   },
-   {
-    "name": "purpose_code",
-    "label": "Purpose",
-    "kind": "text",
-    "required": true,
-    "listed": true,
-    "write": true,
-    "edit": true,
-    "help": "Capital letters, such as LICENSING",
-    "max": 40
-   },
-   {
-    "name": "field_scope",
-    "label": "Approved fields",
-    "kind": "tags",
-    "required": true,
-    "listed": true,
-    "write": true,
-    "edit": true,
-    "help": "Field names such as given_en"
-   },
-   {
-    "name": "required_fields",
-    "label": "Required fields",
-    "kind": "tags",
-    "required": false,
-    "listed": false,
-    "write": true,
-    "edit": true
-   },
-   {
-    "name": "allowed_roles",
-    "label": "Roles",
-    "kind": "tags",
-    "required": true,
-    "listed": false,
-    "write": true,
-    "edit": true
-   },
-   {
-    "name": "retention_trigger",
-    "label": "Retention starts at",
-    "kind": "text",
-    "required": true,
-    "listed": true,
-    "write": true,
-    "edit": true,
-    "options": [
-     "LICENCE_END",
-     "CASE_CLOSED",
-     "COLLECTED"
-    ],
-    "max": 40
-   },
-   {
-    "name": "duration_days",
-    "label": "Keep for (days)",
-    "kind": "int",
-    "required": true,
-    "listed": true,
-    "write": true,
-    "edit": true,
-    "min": 1
-   },
-   {
-    "name": "basis_ref",
-    "label": "Legal basis",
-    "kind": "text",
-    "required": false,
-    "listed": true,
-    "write": true,
-    "edit": true,
-    "max": 200
-   }
-  ],
-  "actions": [
-   {
-    "name": "publish",
-    "label": "Publish",
-    "letter": "M",
-    "states": [
-     "DRAFT"
-    ],
-    "help": "Intake offers only fields of published policies.",
-    "params": []
-   }
-  ]
- },
- "residency-rules": {
-  "module": "gov",
-  "title": "Residency rules",
-  "purpose": "Apply approved location restrictions to primary storage, object copies, logs, queues and backups.",
-  "ui": "UI-GOV-02",
-  "states": [
-   "DRAFT",
-   "ENFORCED",
-   "SUPERSEDED"
-  ],
-  "creatable": true,
-  "patch": true,
-  "editable": [
-   "DRAFT"
-  ],
-  "initial": "DRAFT",
-  "order": "-created_at",
-  "fields": [
-   {
-    "name": "jurisdiction_id",
-    "label": "Office",
-    "kind": "text",
-    "required": true,
-    "listed": true,
-    "write": true,
-    "edit": false,
-    "ref": "jurisdictions",
-    "max": 200
-   },
-   {
-    "name": "dataset_type",
-    "label": "Data",
-    "kind": "text",
-    "required": true,
-    "listed": true,
-    "write": true,
-    "edit": true,
-    "options": [
-     "primary",
-     "objects",
-     "logs",
-     "queues",
-     "backups"
-    ],
-    "max": 20
-   },
-   {
-    "name": "allowed_regions",
-    "label": "Permitted regions",
-    "kind": "tags",
-    "required": true,
-    "listed": true,
-    "write": true,
-    "edit": true,
-    "help": "Such as KH-PNH"
-   },
-   {
-    "name": "provider_ref",
-    "label": "Provider",
-    "kind": "text",
-    "required": true,
-    "listed": true,
-    "write": true,
-    "edit": true,
-    "max": 200
-   },
-   {
-    "name": "effective_at",
-    "label": "In force from",
-    "kind": "time",
-    "required": true,
-    "listed": true,
-    "write": true,
-    "edit": true
-   }
-  ],
-  "actions": [
-   {
-    "name": "enforce",
-    "label": "Enforce",
-    "letter": "M",
-    "states": [
-     "DRAFT"
-    ],
-    "help": "",
-    "params": []
-   },
-   {
-    "name": "check",
-    "label": "Check a region",
-    "letter": "M",
-    "states": [
-     "ENFORCED"
-    ],
-    "help": "Refuses and reports a region that is not permitted.",
-    "params": [
-     {
-      "name": "region",
-      "label": "Region",
-      "kind": "text",
-      "required": true,
-      "listed": true,
-      "write": true,
-      "edit": true,
-      "max": 30
-     }
-    ]
-   }
-  ]
- },
- "privacy-cases": {
-  "module": "gov",
-  "title": "Privacy cases",
-  "purpose": "Verify the requester and compute the review deadline using the approved local calendar.",
-  "ui": "UI-GOV-03",
-  "states": [
-   "RECEIVED",
-   "VERIFIED",
-   "DECIDED",
-   "DELIVERED",
-   "CLOSED"
-  ],
-  "creatable": true,
-  "patch": true,
-  "editable": [
-   "RECEIVED"
-  ],
-  "initial": "RECEIVED",
-  "order": "deadline_at",
-  "fields": [
-   {
-    "name": "customer_id",
-    "label": "Applicant",
-    "kind": "text",
-    "required": true,
-    "listed": true,
-    "write": true,
-    "edit": false,
-    "ref": "customers",
-    "max": 200
-   },
-   {
-    "name": "jurisdiction_id",
-    "label": "Office",
-    "kind": "text",
-    "required": true,
-    "listed": true,
-    "write": true,
-    "edit": false,
-    "ref": "jurisdictions",
-    "max": 200
-   },
-   {
-    "name": "request_type",
-    "label": "Request",
-    "kind": "text",
-    "required": true,
-    "listed": true,
-    "write": true,
-    "edit": true,
-    "options": [
-     "ACCESS",
-     "CORRECTION",
-     "ERASURE",
-     "OBJECTION"
-    ],
-    "max": 20
-   },
-   {
-    "name": "received_at",
-    "label": "Received",
-    "kind": "time",
-    "required": false,
-    "listed": true,
-    "write": true,
-    "edit": false,
-    "help": "Now when empty"
-   },
-   {
-    "name": "deadline_at",
-    "label": "Answer until",
-    "kind": "time",
-    "required": true,
-    "listed": true,
-    "write": false,
-    "edit": false
-   },
-   {
-    "name": "verified_at",
-    "label": "Verified",
-    "kind": "time",
-    "required": false,
-    "listed": false,
-    "write": false,
-    "edit": false
-   },
-   {
-    "name": "requester_evidence",
-    "label": "Evidence of the requester",
-    "kind": "text",
-    "required": false,
-    "listed": false,
-    "write": false,
-    "edit": false,
-    "max": 200
-   },
-   {
-    "name": "decision_ref",
-    "label": "Decision",
-    "kind": "text",
-    "required": false,
-    "listed": true,
-    "write": false,
-    "edit": false,
-    "max": 200
-   }
-  ],
-  "actions": [
-   {
-    "name": "review",
-    "label": "Next step",
-    "letter": "M",
-    "states": [
-     "RECEIVED",
-     "VERIFIED",
-     "DECIDED",
-     "DELIVERED"
-    ],
-    "help": "Verify the person, decide, deliver, close. An issued letter stays as it is; a correction is recorded next to it.",
-    "params": [
-     {
-      "name": "step",
-      "label": "Step",
-      "kind": "text",
-      "required": true,
-      "listed": true,
-      "write": true,
-      "edit": true,
-      "options": [
-       "VERIFY",
-       "DECIDE",
-       "DELIVER",
-       "CLOSE",
-       "REFUSE"
-      ],
-      "max": 200
-     },
-     {
-      "name": "evidence",
-      "label": "Evidence of the requester",
-      "kind": "text",
-      "required": false,
-      "listed": true,
-      "write": true,
-      "edit": true,
-      "max": 200
-     },
-     {
-      "name": "decision_ref",
-      "label": "Decision",
-      "kind": "text",
-      "required": false,
-      "listed": true,
-      "write": true,
-      "edit": true,
-      "max": 200
-     },
-     {
-      "name": "letter_snapshot_id",
-      "label": "Issued letter to correct",
-      "kind": "text",
-      "required": false,
-      "listed": true,
-      "write": true,
-      "edit": true,
-      "ref": "letter-snapshots",
-      "max": 200
-     },
-     {
-      "name": "correction",
-      "label": "Corrected spelling",
-      "kind": "long",
-      "required": false,
-      "listed": true,
-      "write": true,
-      "edit": true
-     }
-    ]
-   }
-  ]
- },
- "disclosures": {
-  "module": "gov",
-  "title": "Disclosures",
-  "purpose": "Release only fields approved for the verified recipient through a short-lived grant.",
-  "ui": "UI-GOV-04",
-  "states": [
-   "DRAFT",
-   "RELEASED",
-   "CONSUMED",
-   "WITHDRAWN"
-  ],
-  "creatable": true,
-  "patch": false,
-  "editable": [
-   "DRAFT"
-  ],
-  "initial": "DRAFT",
-  "order": "-created_at",
-  "fields": [
-   {
-    "name": "privacy_case_id",
-    "label": "Privacy case",
-    "kind": "text",
-    "required": true,
-    "listed": true,
-    "write": true,
-    "edit": true,
-    "ref": "privacy-cases",
-    "max": 200
-   },
-   {
-    "name": "purpose_code",
-    "label": "Purpose",
-    "kind": "text",
-    "required": true,
-    "listed": true,
-    "write": true,
-    "edit": true,
-    "max": 40
-   },
-   {
-    "name": "recipient_ref",
-    "label": "Recipient",
-    "kind": "text",
-    "required": true,
-    "listed": true,
-    "write": true,
-    "edit": true,
-    "max": 200
-   },
-   {
-    "name": "requested_fields",
-    "label": "Requested fields",
-    "kind": "tags",
-    "required": true,
-    "listed": false,
-    "write": true,
-    "edit": true,
-    "help": "Field names such as given_en"
-   },
-   {
-    "name": "manifest_digest",
-    "label": "Manifest digest",
-    "kind": "text",
-    "required": true,
-    "listed": false,
-    "write": false,
-    "edit": false,
-    "max": 200
-   },
-   {
-    "name": "expires_at",
-    "label": "Link works until",
-    "kind": "time",
-    "required": false,
-    "listed": true,
-    "write": false,
-    "edit": false
-   },
-   {
-    "name": "consumed_at",
-    "label": "Collected",
-    "kind": "time",
-    "required": false,
-    "listed": true,
-    "write": false,
-    "edit": false
-   },
-   {
-    "name": "released_by",
-    "label": "Released by",
-    "kind": "text",
-    "required": false,
-    "listed": false,
-    "write": false,
-    "edit": false,
-    "ref": "users",
-    "max": 200
-   }
-  ],
-  "actions": [
-   {
-    "name": "release-data",
-    "label": "Release",
-    "letter": "A",
-    "states": [
-     "DRAFT"
-    ],
-    "help": "By a second privacy officer. The link is shown once and works once, for 15 minutes at most.",
-    "params": [
-     {
-      "name": "minutes",
-      "label": "Link works for (minutes)",
-      "kind": "int",
-      "required": true,
-      "listed": true,
-      "write": true,
-      "edit": true,
-      "default": 15,
-      "min": 1
-     }
-    ]
-   }
-  ]
- },
- "erasure-jobs": {
-  "module": "gov",
-  "title": "Erasure jobs",
-  "purpose": "Recheck the retention trigger and active holds immediately before deleting eligible personal data.",
-  "ui": "UI-GOV-05",
-  "states": [
-   "DRAFT",
-   "PARTIAL",
-   "EXECUTED"
-  ],
-  "creatable": true,
-  "patch": true,
-  "editable": [
-   "DRAFT"
-  ],
-  "initial": "DRAFT",
-  "order": "-created_at",
-  "fields": [
-   {
-    "name": "privacy_case_id",
-    "label": "Privacy case",
-    "kind": "text",
-    "required": true,
-    "listed": true,
-    "write": true,
-    "edit": false,
-    "ref": "privacy-cases",
-    "max": 200
-   },
-   {
-    "name": "scheduled_at",
-    "label": "Planned for",
-    "kind": "time",
-    "required": true,
-    "listed": true,
-    "write": true,
-    "edit": true
-   },
-   {
-    "name": "object_refs",
-    "label": "Records",
-    "kind": "tags",
-    "required": true,
-    "listed": false,
-    "write": true,
-    "edit": false,
-    "help": "customers:<id>, name_forms:<id> or letter_snapshots:<id>"
-   },
-   {
-    "name": "outcome",
-    "label": "Outcome",
-    "kind": "text",
-    "required": false,
-    "listed": true,
-    "write": false,
-    "edit": false,
-    "max": 200
-   },
-   {
-    "name": "hold_id",
-    "label": "Hold",
-    "kind": "text",
-    "required": false,
-    "listed": true,
-    "write": false,
-    "edit": false,
-    "ref": "holds",
-    "max": 200
-   },
-   {
-    "name": "proof_ref",
-    "label": "Proof",
-    "kind": "text",
-    "required": false,
-    "listed": false,
-    "write": false,
-    "edit": false,
-    "max": 200
-   }
-  ],
-  "actions": [
-   {
-    "name": "execute",
-    "label": "Execute",
-    "letter": "M",
-    "states": [
-     "DRAFT",
-     "PARTIAL"
-    ],
-    "help": "By a second person. Checks holds and retention for every record, then erases for good.",
     "params": []
    }
   ]

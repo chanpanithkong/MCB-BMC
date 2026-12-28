@@ -16,6 +16,7 @@ export interface FieldDef {
   help?: string;
   default?: string | number | boolean;
   within?: string;
+  secret?: boolean;
   min?: number;
   max?: number;
 }

@@ -19,7 +19,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import get_settings
 from app.core.exceptions import AppException, conflict, unprocessable
-from app.core.security import data_cipher, match_key
+from app.core.security import data_cipher, match_key, number_hint
 from app.models.auth import User
 from app.models.geography import Commune, District, Province, Village
 from app.models.licensing import Address, Company, Customer, Identity, Letter, LetterSnapshot, OperationYear, Store
@@ -287,13 +287,13 @@ async def _load(db: AsyncSession, tenant_id: uuid.UUID, row: SourceRow, data: di
         db.add(new)
         await db.flush()
         if data.get("nid"):
-            db.add(Identity(customer_id=new.id, nid_ciphertext=data_cipher().encrypt(data["nid"].encode()).decode(), nid_match_key=match_key(str(tenant_id), data["nid"]), state="LEGACY"))
+            db.add(Identity(customer_id=new.id, nid_ciphertext=data_cipher().encrypt(data["nid"].encode()).decode(), nid_match_key=match_key(str(tenant_id), data["nid"]), nid_hint=number_hint(data["nid"]), state="LEGACY"))
         for prefix, kind in (("b", "BIRTH"), ("c", "CURRENT")):
             path = {level: data[prefix + level] for level in ("village", "commune", "district", "province") if data.get(prefix + level)}
             if path or (prefix == "c" and data.get("chomeno")):
                 village = await _village_of(db, data, prefix)
                 db.add(Address(customer_id=new.id, village_id=village, address_kind=kind, house_no=data.get("chomeno") if prefix == "c" else None, street_no=data.get("cstreetno") if prefix == "c" else None,
-                               group_no=data.get("cgroupno") if prefix == "c" else None, source_path=path, state="VERIFIED" if village else "UNVERIFIED"))
+                               group_no=data.get("cgroupno") if prefix == "c" else None, source_path=path, state="CONFIRMED" if village else "UNVERIFIED"))
     else:
         customer = await _target_of(db, row, data)
         year = await db.scalar(select(OperationYear.id).where(OperationYear.year_value == data.get("licenceyear", "")))
@@ -302,7 +302,8 @@ async def _load(db: AsyncSession, tenant_id: uuid.UUID, row: SourceRow, data: di
         company = Company(customer_id=customer, trading_name=(data.get("companyname") or "(no name)")[:300], state="LEGACY")
         db.add(company)
         await db.flush()
-        store = Store(company_id=company.id, store_no_en=(data.get("storenoen") or "")[:60] or None, store_no_kh=(data.get("storenokh") or "")[:60] or None, state="LEGACY")
+        store = Store(company_id=company.id, store_no_en=(data.get("storenoen") or "")[:60] or None, store_no_kh=(data.get("storenokh") or "")[:60] or None,
+                      local_numbers={tag: data[name][:60] for tag, name in (("en", "storenoen"), ("km", "storenokh")) if data.get(name)}, state="LEGACY")
         db.add(store)
         await db.flush()
         new = Letter(customer_id=customer, store_id=store.id, operation_year_id=year, letter_no=data["letterno"][:60], date_en=(data.get("dateen") or "")[:100] or None, date_kh=(data.get("datekh") or "")[:200] or None,

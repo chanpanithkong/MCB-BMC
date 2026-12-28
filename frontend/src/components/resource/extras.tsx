@@ -1,12 +1,13 @@
 "use client";
 
 import React, { useEffect, useState } from "react";
-import { Calculator, CircleHelp, Download, FileText, ListChecks, Loader2, Upload } from "lucide-react";
+import Link from "next/link";
+import { Calculator, CircleHelp, Download, FileText, ListChecks, Loader2, Plus, Upload } from "lucide-react";
 import { useAuth } from "@/components/auth-provider";
-import { AnyValue, Facts, nameOf, RowsTable } from "@/components/resource/facts";
+import { AnyValue, Facts, nameOf, RowsTable, StateBadge } from "@/components/resource/facts";
 import { RefPicker } from "@/components/resource/ref-picker";
 import { Button, Field, Input, Modal, Notice, Textarea } from "@/components/ui";
-import { ApiError, apiFetch, downloadFile, fetchBlob } from "@/lib/api";
+import { API_BASE, ApiError, apiFetch, downloadFile, fetchBlob } from "@/lib/api";
 import { fromLocalInput, toLocalInput } from "@/lib/i18n";
 import type { Row } from "@/lib/resources";
 
@@ -270,8 +271,151 @@ function PolicyChanges({ row }: { row: Row }) {
   );
 }
 
+interface Position {
+  requirement_id: string;
+  item_code: string;
+  name_en: string;
+  name_kh: string;
+  mandatory: boolean;
+  status: string;
+  evidence_id: string | null;
+  file_name: string | null;
+  scan_result: string | null;
+  reject_reason: string | null;
+}
+
+/** The checklist of an application: what is there, what is missing, and a button to hand in each file. */
+function Checklist({ row, onChanged }: { row: Row; onChanged: () => void }) {
+  const { tr, can, lang } = useAuth();
+  const [busy, setBusy] = useState("");
+  const [error, setError] = useState("");
+  const list = (row.extra?.checklist ?? []) as Position[];
+  const open = ["DRAFT", "RETURNED"].includes(row.state ?? "") && can("evidence", "create");
+  const send = async (position: Position, file?: File) => {
+    if (!file) return;
+    setBusy(position.requirement_id);
+    setError("");
+    const form = new FormData();
+    form.append("application_id", row.id);
+    form.append("requirement_id", position.requirement_id);
+    form.append("file", file);
+    try {
+      const saved = await apiFetch<Row>("/evidence/upload", { method: "POST", body: form });
+      if (saved.scan_result === "INFECTED") setError(tr("The scanner found malware in this file. It was not kept."));
+      onChanged();
+    } catch (e) {
+      setError(e instanceof Error ? e.message : String(e));
+    } finally {
+      setBusy("");
+    }
+  };
+  return (
+    <section className="space-y-3 border-t border-border pt-4">
+      <h3 className="text-sm font-semibold khmer-safe">{tr("Evidence of the checklist")}</h3>
+      {error && <Notice tone="danger">{error}</Notice>}
+      {list.length === 0 && <Notice tone="warning">{tr("No checklist is published for this year and kind of request.")}</Notice>}
+      <ul className="divide-y divide-border rounded-lg border border-border">
+        {list.map((p) => (
+          <li key={p.requirement_id} className="flex flex-wrap items-center gap-x-3 gap-y-2 px-3 py-2.5 text-sm">
+            <div className="min-w-0 flex-1 basis-48">
+              <p className="font-medium khmer-safe">{lang === "km" ? p.name_kh : p.name_en}{!p.mandatory && <span className="font-normal text-muted-foreground"> · {tr("optional")}</span>}</p>
+              {p.file_name && <p className="text-xs break-all text-muted-foreground">{p.file_name}</p>}
+              {p.status === "DRAFT" && p.scan_result === "NOT_SCANNED" && <p className="text-xs text-warning khmer-safe">{tr("Waits for the malware scan")}</p>}
+              {p.reject_reason && p.status === "REJECTED" && <p className="text-xs text-danger khmer-safe">{p.reject_reason}</p>}
+            </div>
+            <StateBadge state={p.status === "DRAFT" ? "TO_CHECK" : p.status} />
+            <div className="flex gap-2">
+              {p.evidence_id && can("evidence") && <Link href={`/evidence?id=${p.evidence_id}`} className="inline-flex h-8 items-center rounded-lg border border-border px-3 text-xs font-medium hover:bg-muted/60 khmer-safe">{tr("Look at it")}</Link>}
+              {open && (
+                <label className="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-lg border border-primary/40 px-3 text-xs font-medium text-primary focus-within:ring-2 focus-within:ring-ring/25 hover:bg-accent khmer-safe">
+                  {busy === p.requirement_id ? <Loader2 className="size-3.5 animate-spin" /> : <Upload className="size-3.5" />} {tr(p.evidence_id ? "Other file" : "Upload")}
+                  <input type="file" accept=".pdf,.jpg,.jpeg,.png" disabled={busy !== ""} aria-label={`${tr("Upload")}: ${lang === "km" ? p.name_kh : p.name_en}`} className="sr-only" onChange={(e) => { send(p, e.target.files?.[0]); e.target.value = ""; }} />
+                </label>
+              )}
+            </div>
+          </li>
+        ))}
+      </ul>
+      {open && list.length > 0 && <p className="text-xs text-muted-foreground khmer-safe">{tr("PDF, JPG or PNG up to 10 MB. Look at each file and accept it; only accepted files count.")}</p>}
+    </section>
+  );
+}
+
+/** Opens the stored file through a link that works for two minutes. */
+function OpenFile({ row }: { row: Row }) {
+  const { tr, can } = useAuth();
+  const [error, setError] = useState("");
+  if (!row.object_key || !(can("customers") || can("lic", "manage"))) return null;
+  const show = async () => {
+    setError("");
+    const tab = window.open("", "_blank");       // before the request, otherwise the browser blocks it as a pop-up
+    try {
+      const { grant } = await apiFetch<{ grant: string }>(`/evidence/${row.id}/link`, { method: "POST" });
+      const address = `${API_BASE}/evidence/file?grant=${encodeURIComponent(grant)}`;
+      if (tab) {
+        tab.opener = null;
+        tab.location.href = address;
+      } else window.location.href = address;
+    } catch (e) {
+      tab?.close();
+      setError(e instanceof Error ? e.message : String(e));
+    }
+  };
+  return (
+    <section className="space-y-2 border-t border-border pt-4">
+      {error && <Notice tone="danger">{error}</Notice>}
+      {row.scan_result === "CLEAN" ? (
+        <Button variant="outline" onClick={show}><FileText className="size-4" /> {tr("Open the file")}</Button>
+      ) : (
+        <Notice tone="warning">{tr("This file can be opened when the malware scanner has cleared it.")}</Notice>
+      )}
+    </section>
+  );
+}
+
+/** What usually comes next. The new form opens with this record filled in. */
+const NEXT: Record<string, { path: string; field: string; label: string }[]> = {
+  customers: [
+    { path: "identities", field: "customer_id", label: "Identity number" },
+    { path: "addresses", field: "customer_id", label: "Address" },
+    { path: "aliases", field: "customer_id", label: "Other spelling" },
+    { path: "companies", field: "customer_id", label: "Company" },
+    { path: "applications", field: "customer_id", label: "Application" },
+    { path: "duplicate-cases", field: "customer_id", label: "Duplicate case" },
+  ],
+  companies: [{ path: "stores", field: "company_id", label: "Store" }],
+  stores: [
+    { path: "site-addresses", field: "store_id", label: "Address lines" },
+    { path: "site-checks", field: "store_id", label: "Inspection" },
+    { path: "site-changes", field: "store_id", label: "Relocation" },
+    { path: "applications", field: "store_id", label: "Application" },
+  ],
+  "operation-years": [{ path: "requirements", field: "operation_year_id", label: "Checklist item" }],
+};
+
+function NextSteps({ path, row }: { path: string; row: Row }) {
+  const { tr, can } = useAuth();
+  const steps = NEXT[path].filter((s) => can(s.path, "create"));
+  if (steps.length === 0 || row.extra?.erased_at || row.extra?.continue_with) return null;
+  return (
+    <section className="space-y-2 border-t border-border pt-4">
+      <h3 className="text-sm font-semibold khmer-safe">{tr("Add to this record")}</h3>
+      <div className="flex flex-wrap gap-2">
+        {steps.map((s) => (
+          <Link key={s.path} href={`/${s.path}?create=1&${s.field}=${row.id}`} className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-border px-3 text-xs font-medium hover:bg-muted/60 khmer-safe">
+            <Plus className="size-3.5" /> {tr(s.label)}
+          </Link>
+        ))}
+      </div>
+    </section>
+  );
+}
+
 /** Parts of the detail panel that only one kind of record has. */
-export function RecordExtras({ path, row }: { path: string; row: Row }) {
+export function RecordExtras({ path, row, onChanged }: { path: string; row: Row; onChanged: () => void }) {
+  if (path === "applications") return <Checklist row={row} onChanged={onChanged} />;
+  if (path === "evidence") return <OpenFile row={row} />;
+  if (path in NEXT) return <NextSteps path={path} row={row} />;
   if (path === "template-reviews") return <ProofButton key={row.row_version} id={row.id} />;
   if (path === "policy-versions") return <PolicyChanges row={row} />;
   return null;

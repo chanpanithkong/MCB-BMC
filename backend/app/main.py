@@ -11,7 +11,7 @@ from sqlalchemy import text
 
 import app.models  # noqa: F401  (registers every table on Base.metadata)
 import app.resources  # noqa: F401  (registers every resource)
-from app.api.v1 import auth, dashboard, extras, messaging as messaging_router, notifications, settings as settings_router
+from app.api.v1 import auth, dashboard, extras, intake, messaging as messaging_router, notifications, settings as settings_router
 # __MODULE_ROUTER_IMPORTS__  (most modules need none: a Resource in app/resources gives the endpoints)
 from app.core.config import get_settings
 from app.core.database import AsyncSessionLocal, Base, engine
@@ -22,6 +22,7 @@ from app.services.engine import RESOURCES, build_router, lookups
 from app.services.messaging import run_messaging
 from app.services.seed import seed_initial_data
 from app.services.storage_service import visitor_address
+from app.services.upgrade import upgrade
 
 settings = get_settings()
 logger = logging.getLogger("app.worker")
@@ -58,6 +59,7 @@ async def _messaging_loop() -> None:
 async def lifespan(app: FastAPI):
     if not settings.TABLES_READY:       # in Docker app/prepare_db.py has made them before, as the owner
         async with engine.begin() as conn:
+            await conn.run_sync(upgrade)
             await conn.run_sync(Base.metadata.create_all)
     async with AsyncSessionLocal() as db:
         await seed_initial_data(db)
@@ -128,6 +130,7 @@ api_routers = [
     auth.router,
     auth.session_paths,
     extras.router,        # before the resources: /policy-versions/resolve is no id
+    intake.router,
     dashboard.router,
     notifications.router,
     settings_router.router,

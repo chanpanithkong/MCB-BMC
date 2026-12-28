@@ -8,7 +8,6 @@ list, create, get, update and the action, always with the same checks and in the
 
 Rules live in app/resources/<module>.py. `python -m app.export_resources` writes the same definitions for the screens.
 """
-import hashlib
 import json
 import re
 import uuid
@@ -25,6 +24,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.database import get_db
 from app.core.deps import CurrentUser, get_client_ip, require_permission
+from app.core.security import request_mark
 from app.core.exceptions import AppException, conflict, forbidden, not_found, unprocessable
 from app.models.auth import IdempotencyKey, User
 from app.models.base import as_utc, utc_now
@@ -52,6 +52,7 @@ class F:
     write: bool = True                        # may be sent by the client on create
     edit: bool = True                         # may be changed later
     within: Optional[str] = None              # only choices whose parent is the value of this other field
+    secret: bool = False                      # may be sent, is never given back
 
     def annotation(self, required: bool) -> tuple[Any, Any]:
         base: Any = {"text": str, "long": str, "email": str, "day": date, "time": AwareDatetime, "int": int, "bool": bool,
@@ -144,6 +145,8 @@ class Resource:
     recovery: bool = False
     append_only: bool = False
     scope: Optional[Callable[[CurrentUser], Any]] = None      # further condition on every read, e.g. only the own authority
+    place: Optional[Callable[[Any], Any]] = None              # records of a district: gets the villages of the person, gives the condition
+    find: Optional[Callable[[str], Any]] = None               # further places in which the search looks, gets the LIKE text
     duplicate: str = "DUPLICATE_RECORD"
     parent: Optional[str] = None              # field that selects the parent in choices
     initial_state: str = "DRAFT"
@@ -185,6 +188,10 @@ def plain(value: Any) -> Any:
     return value
 
 
+def knows_applicants(me: CurrentUser) -> bool:
+    return me.has_permission("cus", "V") or me.has_permission("lic", "M")
+
+
 async def labels_for(ctx: Ctx, fields: list[F], rows: list[Any]) -> dict[str, dict[Any, str]]:
     found: dict[str, dict[Any, str]] = {}
     for f in fields:
@@ -197,7 +204,7 @@ async def labels_for(ctx: Ctx, fields: list[F], rows: list[Any]) -> dict[str, di
             for row in (await ctx.db.execute(select(model).where(model.id.in_(part)))).scalars():
                 names[row.id] = label(row)
         # Names of applicants stay with the people who work on their cases (SRS 16.6)
-        if f.ref == "customers" and not (ctx.me.has_permission("cus", "V") or ctx.me.has_permission("lic", "M")):
+        if f.ref == "customers" and not knows_applicants(ctx.me):
             names = {k: f"#{str(k)[:8]}" for k in names}
         found[f.name] = names
     return found
@@ -212,6 +219,8 @@ async def serialize(ctx: Ctx, res: Resource, rows: list[Any], detail: bool = Fal
         item: dict[str, Any] = {"id": str(row.id), "label": res.label(row), "state": getattr(row, "state", None), "row_version": getattr(row, "row_version", 1),
                                 "created_at": plain(row.created_at), "updated_at": plain(getattr(row, "updated_at", row.created_at))}
         for f in res.fields:
+            if f.secret:
+                continue
             value = getattr(row, f.name, None)
             item[f.name] = plain(value)
             if f.ref:
@@ -229,7 +238,7 @@ async def serialize(ctx: Ctx, res: Resource, rows: list[Any], detail: bool = Fal
 
 # ─── Writing ───────────────────────────────────────────────────────────────
 def payload_hash(body: Any) -> str:
-    return hashlib.sha256(json.dumps(body, sort_keys=True, default=str, ensure_ascii=False).encode()).hexdigest()
+    return request_mark(json.dumps(body, sort_keys=True, default=str, ensure_ascii=False))
 
 
 async def write(ctx: Ctx, operation: str, body: Any, work: Callable[[], Awaitable[Any]], *, status: int = 200, keep_answer: bool = True, recovery: bool = False):
@@ -264,13 +273,29 @@ async def audit(ctx: Ctx, res_entity: str, action: str, row: Any, before: Option
                            action=action.upper()[:30], entity_type=res_entity, entity_id=str(row.id), old_values=before, new_values=after, actor_ref=ctx.me.username)
 
 
-def visible(res: Resource, me: CurrentUser):
-    condition = res.scope(me) if res.scope else None
-    return select(res.model) if condition is None else select(res.model).where(condition)
+def visible(res: Resource, me: CurrentUser, letter: str = "V"):
+    """The records on which this person may use the right `letter`."""
+    stmt, condition = select(res.model), res.scope(me) if res.scope else None
+    if condition is not None:
+        stmt = stmt.where(condition)
+    region = me.region(res.module, letter, res.path) if res.place else None
+    return stmt if region is None else stmt.where(res.place(region))
 
 
-async def locked(ctx: Ctx, res: Resource, record_id: uuid.UUID):
-    stmt = visible(res, ctx.me).where(res.model.id == record_id).execution_options(populate_existing=True)
+def matching(model, columns: list[str], text: str, find: Optional[Callable[[str], Any]] = None):
+    like = "%" + text.replace("\\", "\\\\").replace("%", r"\%").replace("_", r"\_") + "%"
+    return or_(*[cast(getattr(model, c), String).ilike(like, escape="\\") for c in columns], *([find(like)] if find else []))
+
+
+async def check_place(ctx: Ctx, res: Resource, row: Any, letter: str) -> None:
+    """A new or changed record must still lie in a district of this person."""
+    if res.place and ctx.me.region(res.module, letter, res.path) is not None:
+        if (await ctx.db.execute(visible(res, ctx.me, letter).where(res.model.id == row.id))).scalar_one_or_none() is None:
+            raise AppException(403, "OUTSIDE_DISTRICT", "This place is outside the district of your grant.", "ទីតាំងនេះស្ថិតនៅក្រៅស្រុកដែលអ្នកមានសិទ្ធិ។")
+
+
+async def locked(ctx: Ctx, res: Resource, record_id: uuid.UUID, letter: str = "V"):
+    stmt = visible(res, ctx.me, letter).where(res.model.id == record_id).execution_options(populate_existing=True)
     row = (await ctx.db.execute(stmt if res.append_only else stmt.with_for_update())).scalar_one_or_none()
     if row is None:
         raise not_found(res.title)
@@ -290,7 +315,9 @@ def invalid_state(row: Any, allowed: list[str]) -> AppException:
 async def check_refs(ctx: Ctx, fields: list[F], data: dict[str, Any]) -> None:
     for f in fields:
         if f.ref and data.get(f.name):
-            await ctx.get(lookup_of(f.ref)[1], data[f.name], f.name)
+            res, model = RESOURCES.get(f.ref), lookup_of(f.ref)[1]
+            known = res is None or await ctx.db.scalar(visible(res, ctx.me).with_only_columns(model.id).where(model.id == data[f.name]))
+            await ctx.get(model, data[f.name] if known else None, f.name)
 
 
 # ─── Endpoints ─────────────────────────────────────────────────────────────
@@ -332,8 +359,7 @@ def build_router(res: Resource) -> APIRouter:
             try:
                 stmt = stmt.where(model.id == uuid.UUID(text))     # the reference of a record finds only that record
             except ValueError:
-                like = "%" + text.replace("\\", "\\\\").replace("%", r"\%").replace("_", r"\_") + "%"
-                stmt = stmt.where(or_(*[cast(getattr(model, c), String).ilike(like, escape="\\") for c in res.search]))
+                stmt = stmt.where(matching(model, res.search, text, res.find))
         if state and not res.append_only:
             stmt = stmt.where(model.state == state)
         for f in res.fields:
@@ -367,6 +393,7 @@ def build_router(res: Resource) -> APIRouter:
                 raise conflict(res.duplicate, "A record with the same reference already exists.", "មានកំណត់ត្រាដែលមានលេខយោងដូចគ្នារួចហើយ។") from exc
             if res.after_create:
                 await res.after_create(ctx, row)
+            await check_place(ctx, res, row, "C")
             await audit(ctx, entity, "CREATE", row, after=data)
             return (await serialize(ctx, res, [row], detail=True))[0]
 
@@ -389,7 +416,7 @@ def build_router(res: Resource) -> APIRouter:
                     raise unprocessable("ERR_VALIDATION_FAILED", "Input validation failed", details=[{"field": f.name}])
 
             async def work():
-                row = await locked(ctx, res, record_id)
+                row = await locked(ctx, res, record_id, "U")
                 check_version(row, version)
                 if res.editable is not None and row.state not in res.editable:
                     raise invalid_state(row, res.editable)
@@ -405,6 +432,7 @@ def build_router(res: Resource) -> APIRouter:
                 except IntegrityError as exc:
                     await db.rollback()
                     raise conflict(res.duplicate, "A record with the same reference already exists.", "មានកំណត់ត្រាដែលមានលេខយោងដូចគ្នារួចហើយ។") from exc
+                await check_place(ctx, res, row, "U")
                 await audit(ctx, entity, "UPDATE", row, before, data)
                 return (await serialize(ctx, res, [row], detail=True))[0]
 
@@ -427,7 +455,7 @@ def _add_action(router: APIRouter, res: Resource, action: Action, name: str) -> 
         ctx, params = Ctx(db, me, request), payload.parameters.model_dump()
 
         async def work():
-            row = await locked(ctx, res, record_id)
+            row = await locked(ctx, res, record_id, action.letter)
             check_version(row, payload.row_version)
             if action.states is not None and row.state not in action.states:
                 raise invalid_state(row, action.states)
@@ -467,10 +495,10 @@ async def choices(path: str, request: Request, q: str = Query("", max_length=100
     if not may_choose(me, path):
         raise forbidden()
     _, model, label, search = lookup_of(path)
+    res = RESOURCES.get(path)
     stmt = (visible(RESOURCES[path], me) if path in RESOURCES else select(model)).order_by(model.created_at.desc()).limit(limit)
     if q.strip():
-        stmt = stmt.where(or_(*[cast(getattr(model, c), String).ilike(f"%{q.strip()}%") for c in search]))
-    res = RESOURCES.get(path)
+        stmt = stmt.where(matching(model, search, q.strip(), res.find if res else None))
     if parent and res and res.parent:
         stmt = stmt.where(getattr(model, res.parent) == parent)
     return ok([{"id": str(r.id), "label": label(r), "state": getattr(r, "state", None)} for r in (await db.execute(stmt)).scalars()])

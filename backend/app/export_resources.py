@@ -13,7 +13,7 @@ TARGET = Path(__file__).resolve().parents[2] / "frontend" / "src" / "lib" / "res
 
 def describe(f: F) -> dict:
     item = {"name": f.name, "label": f.label, "kind": f.kind, "required": bool(f.required and f.kind != "bool"), "listed": f.listed, "write": f.write, "edit": f.edit and f.write}
-    more = {"ref": f.ref, "options": f.options, "help": f.help, "default": f.default, "within": f.within, "min": f.min, "max": f.max if f.kind == "text" else None}
+    more = {"ref": f.ref, "options": f.options, "help": f.help, "default": f.default, "within": f.within, "min": f.min, "max": f.max if f.kind == "text" else None, "secret": f.secret or None}
     return {**item, **{k: v for k, v in more.items() if v not in (None, "")}}
 
 

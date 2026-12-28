@@ -42,6 +42,7 @@ CATEGORIES: dict[str, str] = {
     "incident": "Incidents",
     "privacy": "Privacy and data location",
     "system": "System and backups",
+    "intake": ("Submitted applications", "ពាក្យស្នើសុំដែលបានដាក់"),
     # __ALERT_CATEGORIES__
 }
 DEFAULT_CATEGORIES = list(CATEGORIES)

@@ -12,14 +12,22 @@ from app.models.base import as_utc, utc_now
 from app.models.geography import Commune, District, GeoChange, Province, Village
 from app.models.jurisdiction import CasePolicy, PolicyVersion
 from app.models.languages import NameForm, TemplateReview
+from app.models.licensing import Application, Customer, DuplicateCase, Evidence, SiteChange, Store
 from app.models.migration import MigrationException, Reconciliation
 from app.models.operations import IncidentRecord, RecoveryRun
 from app.models.oversight import AccessReview, Disposal, Event, Hold
 from app.models.privacy import Disclosure, ErasureJob, PrivacyCase
 from app.schemas.common import ok
+from app.services.engine import RESOURCES, visible
 from app.services.periods import Period, period_report
 
 router = APIRouter(prefix="/dashboard", tags=["Dashboard"])
+
+
+def _mine(me: CurrentUser, model):
+    """Only records of the districts of this person, as in the lists."""
+    res = next((r for r in RESOURCES.values() if r.model is model and r.place), None)
+    return (visible(res, me) if res else select(model)).with_only_columns(func.count(model.id))
 
 
 @router.get("/summary")
@@ -47,13 +55,21 @@ async def dashboard_summary(period: Period = "30d", me: CurrentUser = Depends(re
         ("gov", "Erasures to execute", "/erasure-jobs", ErasureJob, ErasureJob.state.in_(["DRAFT", "PARTIAL"])),
         ("ops", "Open incidents", "/incident-records", IncidentRecord, IncidentRecord.state != "CLOSED"),
         ("ops", "Recoveries not reconciled", "/recovery-runs", RecoveryRun, RecoveryRun.state != "RECONCILED"),
+        ("cus", "Applicants to check", "/customers?state=DRAFT", Customer, Customer.state == "DRAFT"),
+        ("cus", "Duplicates to decide", "/duplicate-cases?state=DRAFT", DuplicateCase, DuplicateCase.state == "DRAFT"),
+        ("sit", "Stores to check", "/stores?state=DRAFT", Store, Store.state == "DRAFT"),
+        ("sit", "Relocations to apply", "/site-changes?state=DRAFT", SiteChange, SiteChange.state == "DRAFT"),
+        ("app", "Applications in preparation", "/applications?state=DRAFT", Application, Application.state == "DRAFT"),
+        ("app", "Applications to correct", "/applications?state=RETURNED", Application, Application.state == "RETURNED"),
+        ("app", "Evidence to look at", "/evidence?state=DRAFT", Evidence, Evidence.state == "DRAFT"),
+        ("rev", "Applications to review", "/applications?state=SUBMITTED", Application, Application.state == "SUBMITTED"),
         # __DASHBOARD_KPIS__
     ]
     kpis = []
     for module, label, href, model, condition in cards:
         # The auditor reads every module; the start page shows what belongs to the own work
         if me.has_permission(module, "C") or me.has_permission(module, "M") or me.has_permission(module, "A"):
-            kpis.append({"key": label, "label": label, "value": int(await db.scalar(select(func.count(model.id)).where(condition)) or 0), "format": "number", "href": href})
+            kpis.append({"key": label, "label": label, "value": int(await db.scalar(_mine(me, model).where(condition)) or 0), "format": "number", "href": href})
     if me.has_permission("geo", "V"):
         places = [int(await db.scalar(select(func.count(m.id))) or 0) for m in (Province, District, Commune, Village)]
     else:

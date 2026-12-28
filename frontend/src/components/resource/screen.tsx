@@ -61,7 +61,7 @@ function Detail({ path, id, onClose, onChanged }: { path: string; id: string; on
   };
   const actions = row ? def.actions.filter((a) => can(path, a.letter) && (a.states === null || a.states.includes(row.state ?? ""))) : [];
   const editable = row && def.patch && can(path, "update") && (def.editable === null || def.editable.includes(row.state ?? ""));
-  const { rights, ...extra } = (row?.extra ?? {}) as Record<string, unknown>;
+  const { rights, checklist: _checklist, ...extra } = (row?.extra ?? {}) as Record<string, unknown>;
   const facts = path === "roles" ? { rights, ...extra } : path === "policy-versions" ? {} : extra;
 
   return (
@@ -98,14 +98,14 @@ function Detail({ path, id, onClose, onChanged }: { path: string; id: string; on
               ) : null;
             })}
             <dl className="grid grid-cols-1 gap-x-5 gap-y-3 text-sm sm:grid-cols-[minmax(9rem,auto)_1fr]">
-              {def.fields.filter((f) => f.name !== "rights").map((f) => (
+              {def.fields.filter((f) => f.name !== "rights" && !f.secret).map((f) => (
                 <React.Fragment key={f.name}>
                   <dt className="text-muted-foreground khmer-safe">{tr(f.label)}</dt>
                   <dd className="min-w-0 khmer-safe"><FieldValue field={f} row={row} full /></dd>
                 </React.Fragment>
               ))}
             </dl>
-            <RecordExtras path={path} row={row} />
+            <RecordExtras path={path} row={row} onChanged={() => { load(); onChanged(); }} />
             {Object.keys(facts).length > 0 && (
               <section className="border-t border-border pt-4">
                 <h3 className="mb-3 text-sm font-semibold khmer-safe">{tr("More about this record")}</h3>
@@ -151,7 +151,10 @@ export function ResourceScreen({ path }: { path: string }) {
   const page = Number(params.get("page") ?? 1);
   const pageSize = Number(params.get("page_size") ?? 25);
   const open = params.get("id");
-  const creating = params.get("create") === "1" && def.creatable && can(path, "create") && path !== "batches";
+  const creating = params.get("create") === "1" && def.creatable && can(path, "create") && !["batches", "evidence"].includes(path);
+
+  // A link from another record names it in the address, such as ?create=1&customer_id=...
+  const preset = Object.fromEntries(def.fields.filter((f) => f.write && f.ref && params.get(f.name)).map((f) => [f.name, params.get(f.name) as string]));
 
   // The address holds the search, so F5, the back button and a shared link show the same list.
   const go = useCallback(
@@ -210,7 +213,7 @@ export function ResourceScreen({ path }: { path: string }) {
         action={
           <>
             <ToolbarExtras path={path} onChanged={reload} />
-            {def.creatable && path !== "batches" && can(path, "create") && (
+            {def.creatable && !["batches", "evidence"].includes(path) && can(path, "create") && (
               <Button onClick={() => go({ create: "1" })}><Plus className="size-4" /> {tr("New")}</Button>
             )}
           </>
@@ -274,7 +277,7 @@ export function ResourceScreen({ path }: { path: string }) {
         {rows?.length === 0 && !error && <p className="py-10 text-center text-sm text-muted-foreground khmer-safe">{tr(filtered ? "Nothing matches this search." : "No records yet.")}</p>}
         <PaginationBar page={page} pageSize={pageSize} totalItems={total} totalPages={Math.max(1, Math.ceil(total / pageSize))} onPageChange={(p) => go({ page: String(p) })} onPageSizeChange={(s) => go({ page_size: String(s), page: null })} />
       </Card>
-      {creating && <RecordDialog path={path} row={null} onClose={() => go({ create: null })} onSaved={(r) => { reload(); go({ create: null, id: r.id }); }} />}
+      {creating && <RecordDialog path={path} row={null} preset={preset} onClose={() => go({ create: null })} onSaved={(r) => { reload(); go({ create: null, id: r.id }); }} />}
       {open && <Detail key={open} path={path} id={open} onClose={close} onChanged={reload} />}
     </div>
   );

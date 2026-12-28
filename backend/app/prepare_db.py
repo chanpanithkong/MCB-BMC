@@ -14,6 +14,7 @@ import app.models  # noqa: F401
 from app.core.config import get_settings
 from app.core.database import Base
 from app.models.base import TenantScoped
+from app.services.upgrade import upgrade
 
 APPEND_ONLY = {"events", "audit_logs"}
 RULE = "(current_setting('app.scope', true) = 'installation' or (current_setting('app.scope', true) = 'tenant' and tenant_id = nullif(current_setting('app.tenant_id', true), '')::uuid))"
@@ -32,7 +33,10 @@ async def main() -> None:
     engine = create_async_engine(settings.OWNER_DATABASE_URL)
     async with engine.begin() as conn:
         await conn.execute(text("select pg_advisory_xact_lock(471100)"))
+        added = await conn.run_sync(upgrade)
         await conn.run_sync(Base.metadata.create_all)
+        if added:
+            print(f"Added to the tables of the version before: {', '.join(added)}")
         exists = await conn.scalar(text("select 1 from pg_roles where rolname = :r"), {"r": role})
         verb = "alter" if exists else "create"
         await conn.execute(text(f"{verb} role {role} login nosuperuser nocreatedb nocreaterole nobypassrls password '{password}'"))

@@ -62,6 +62,9 @@ class Settings(BaseSettings):
     MINIO_PUBLIC_ENDPOINT: str = ""
     MINIO_ACCESS_KEY: str = ""
     MINIO_SECRET_KEY: str = ""
+    # ClamAV. Files that it has not checked cannot be opened or accepted (SEC-17)
+    SCANNER_HOST: str = ""
+    SCANNER_PORT: int = 3310
 
     # Written by ops/backup.sh; empty or missing folder = no backup checks (local development)
     BACKUP_DIR: str = ""

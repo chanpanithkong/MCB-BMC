@@ -35,8 +35,8 @@ async def test_health(client):
 
 
 async def test_every_list_needs_a_right_and_opens_for_its_role(client, people):
-    keepers = {"iam": "administrator", "geo": "registrar", "mig": "migration", "aud": "auditor", "jur": "policy", "loc": "language", "gov": "privacy", "ops": "operations"}
-    assert len(RESOURCES) == 40
+    keepers = {"iam": "administrator", "geo": "registrar", "cus": "intake", "sit": "intake", "app": "intake", "mig": "migration", "aud": "auditor", "jur": "policy", "loc": "language", "gov": "privacy", "ops": "operations"}
+    assert len(RESOURCES) == 55
     for path, res in RESOURCES.items():
         assert (await client.get(f"{API}/{path}")).status_code == 401
         rows = await (await people(keepers[res.module])).get(f"/{path}?page_size=5")
@@ -73,9 +73,9 @@ async def test_an_exact_reference_returns_one_record_and_a_foreign_one_nothing(p
     assert set(me["permissions"]) == set(DEFAULT_RBAC_MATRIX["ADMINISTRATOR"])
     # An administrator of B with every right still sees nothing of A
     role = next(r for r in await other.get("/roles?page_size=100") if r["code"] == "ADMINISTRATOR")
-    everything = {m: "VCUM" for m in ("iam", "geo", "mig", "aud", "jur", "loc", "gov", "ops", "cus", "lic")}
+    everything = {m: "VCUM" for m in ("iam", "geo", "sit", "app", "mig", "aud", "jur", "loc", "gov", "ops", "cus", "lic")}
     await other.patch("roles", role, rights=everything)
-    administrator, keepers = await people("administrator"), {"geo": "registrar", "mig": "migration", "aud": "auditor", "jur": "policy", "loc": "language", "gov": "privacy", "ops": "operations"}
+    administrator, keepers = await people("administrator"), {"geo": "registrar", "cus": "intake", "sit": "intake", "app": "intake", "mig": "migration", "aud": "auditor", "jur": "policy", "loc": "language", "gov": "privacy", "ops": "operations"}
     for path, res in RESOURCES.items():
         mine = await (await people(keepers[res.module]) if res.module in keepers else administrator).get(f"/{path}?page_size=5")
         theirs = {r["id"] for r in await other.get(f"/{path}?page_size=100")}

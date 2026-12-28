@@ -2,6 +2,7 @@ from datetime import datetime, timedelta, timezone
 import base64
 import hashlib
 import hmac
+import unicodedata
 import secrets
 import struct
 import time
@@ -97,8 +98,23 @@ def data_cipher() -> Fernet:
 def match_key(tenant_id: str, value: str) -> str:
     """Compares identity numbers without storing them readable; the same number gives another key in another authority."""
     source = settings.DATA_ENCRYPTION_KEY or settings.JWT_SECRET_KEY
-    normal = "".join(c for c in value.upper() if c.isalnum())
-    return hmac.new(f"match:{source}:{tenant_id}".encode(), normal.encode(), hashlib.sha256).hexdigest()
+    return hmac.new(f"match:{source}:{tenant_id}".encode(), normal_number(value).encode(), hashlib.sha256).hexdigest()
+
+
+def normal_number(value: str) -> str:
+    """012 345-678, 012345678 and ០១២៣៤៥៦៧៨ are one number."""
+    return "".join(str(unicodedata.decimal(c)) if c.isdecimal() else c for c in value.upper() if c.isalnum())
+
+
+def number_hint(value: str) -> str:
+    """All that a screen shows of an identity number."""
+    normal = normal_number(value)
+    return "•••" + (normal[-3:] if len(normal) >= 7 else "")
+
+
+def request_mark(text: str) -> str:
+    """Recognises the same request again. Keyed, so nobody can guess an identity number from the stored mark."""
+    return hmac.new(f"request:{settings.JWT_SECRET_KEY}".encode(), text.encode(), hashlib.sha256).hexdigest()
 
 
 def _password_mark(password_hash: str) -> str:

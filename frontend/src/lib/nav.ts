@@ -4,6 +4,7 @@ import type { LucideIcon } from "lucide-react";
 import {
   Activity, ArrowRightLeft, BadgeCheck, Bell, BookOpen, Building, Building2, CalendarDays, ClipboardCheck, Coins, Database, Eraser, FileBarChart, FileCheck, FileClock, FileInput, FileLock,
   Fingerprint, GitCompare, Globe, HeartPulse, History, Hourglass, Home, KeyRound, Languages, LayoutDashboard, Link2, ListTree, Map, MapPin, MonitorSmartphone, Rows3, Scale, ScrollText,
+  Briefcase, CalendarRange, ClipboardList, Contact, CopyCheck, FilePlus2, IdCard, ListChecks, MapPinned, Paperclip, Signpost, SpellCheck, Stamp, Store as StoreIcon, Truck,
   Send, Server, Settings, ShieldAlert, ShieldCheck, Siren, Trash2, UserCog, Users,
 } from "lucide-react";
 
@@ -41,7 +42,40 @@ export const NAV_GROUPS: NavGroup[] = [
       { href: "/geo-changes", label: "Geo changes", icon: ArrowRightLeft, module: "geo" },
     ],
   },
-  // __MODULE_NAV_GROUPS__  (phases 2 to 4: applicants, premises, intake, review, letters, renewal, documents, monthly reports)
+  {
+    key: "cus",
+    label: "Applicant register",
+    items: [
+      { href: "/customers", label: "Customers", icon: Contact, module: "cus" },
+      { href: "/identities", label: "Identities", icon: IdCard, module: "cus" },
+      { href: "/addresses", label: "Addresses", icon: Signpost, module: "cus" },
+      { href: "/aliases", label: "Aliases", icon: SpellCheck, module: "cus" },
+      { href: "/duplicate-cases", label: "Duplicate cases", icon: CopyCheck, module: "cus" },
+    ],
+  },
+  {
+    key: "sit",
+    label: "Business premises",
+    items: [
+      { href: "/companies", label: "Companies", icon: Briefcase, module: "sit" },
+      { href: "/stores", label: "Stores", icon: StoreIcon, module: "sit" },
+      { href: "/site-addresses", label: "Site addresses", icon: MapPinned, module: "sit" },
+      { href: "/site-changes", label: "Site changes", icon: Truck, module: "sit" },
+      { href: "/site-checks", label: "Site checks", icon: ClipboardList, module: "sit" },
+    ],
+  },
+  {
+    key: "app",
+    label: "Application intake",
+    items: [
+      { href: "/applications", label: "Applications", icon: FilePlus2, module: "app" },
+      { href: "/evidence", label: "Evidence", icon: Paperclip, module: "app" },
+      { href: "/submissions", label: "Submissions", icon: Stamp, module: "app" },
+      { href: "/requirements", label: "Requirements", icon: ListChecks, module: "app" },
+      { href: "/operation-years", label: "Operation years", icon: CalendarRange, module: "app" },
+    ],
+  },
+  // __MODULE_NAV_GROUPS__  (phases 3 and 4: review, letters, renewal, documents, monthly reports)
   {
     key: "jur",
     label: "Jurisdiction policies",
@@ -133,6 +167,9 @@ export const NAV_GROUPS: NavGroup[] = [
 
 // Quick-create menu in the top bar. Each page opens its form when `?create=1` is present.
 export const QUICK_ACTIONS: { path: string; label: string }[] = [
+  { path: "customers", label: "New applicant" },
+  { path: "applications", label: "New application" },
+  { path: "stores", label: "New store" },
   { path: "users", label: "New user" },
   { path: "provinces", label: "New province" },
   { path: "policy-versions", label: "New policy version" },

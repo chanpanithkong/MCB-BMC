@@ -6,7 +6,7 @@ from sqlalchemy import func, select
 from app.core.exceptions import conflict, forbidden, unprocessable
 from app.models.base import as_utc, utc_now
 from app.models.jurisdiction import CasePolicy, Jurisdiction, LicenceClass, PolicyVersion, Territory
-from app.models.licensing import Application, OperationYear
+from app.models.licensing import Application, OperationYear, Store
 from app.services.common import emit_event
 from app.services.engine import Action, Ctx, F, Resource, register
 from app.services.policy import LANGUAGE_TAG, activity_change, overlapping, policy_at, readiness, renewal_window, territory_path
@@ -300,6 +300,7 @@ register(Resource(
     label=lambda r: f"#{str(r.id)[:8]}", search=["decision_basis", "issue_basis"], states=["DRAFT", "BOUND", "REVIEW_REQUIRED", "CONFIRMED"], duplicate="DUPLICATE_CASE_POLICY",
     fields=[F("application_id", "Case", ref="applications", edit=False), F("licence_class_id", "Licence class", ref="licence-classes"), F("policy_version_id", "Policy version", ref="policy-versions", required=False, write=False),
             F("review_items", "New requirements", "tags", required=False, write=False), F("decision_basis", "Basis of the decision", "long", required=False, write=False, listed=False), F("issue_basis", "Basis of the issue", "long", required=False, write=False, listed=False)],
+    place=lambda villages: CasePolicy.application_id.in_(select(Application.id).where(Application.store_id.in_(select(Store.id).where(Store.village_id.in_(villages))))),
     before_create=_case_create, extra=_case_extra,
     actions=[Action("bind", "Bind", _bind, states=["DRAFT"], api="API-JUR-025", help="Fixes the policy that was in force when the case was submitted."),
              Action("recheck", "Check again", _recheck, letter="A", states=["BOUND", "CONFIRMED", "REVIEW_REQUIRED"], help="Before a decision or an issue: is the policy of the submission still valid?",

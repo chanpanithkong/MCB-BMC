@@ -59,7 +59,8 @@ export function FieldValue({ field: f, row, full = false }: { field: FieldDef; r
   const text = String(value);
   if (f.options) return <>{ts(text)}</>;
   if (DIGEST.test(text)) return <span className="font-mono text-xs break-all">{full ? text : `${text.slice(0, 10)}…`}</span>;
-  return <span className={full ? "break-words whitespace-pre-wrap" : undefined}>{text}</span>;
+  // Two spaces inside a trading name are part of the name (FR-031)
+  return <span className={full ? "break-words whitespace-pre-wrap" : "whitespace-pre"}>{text}</span>;
 }
 
 function Simple({ value }: { value: unknown }) {
@@ -71,7 +72,7 @@ function Simple({ value }: { value: unknown }) {
   if (INSTANT.test(text)) return <>{formatDateTime(text, lang)}</>;
   if (/^\d{4}-\d\d-\d\d$/.test(text)) return <>{formatDay(text, lang, "date")}</>;
   if (DIGEST.test(text)) return <span className="font-mono text-xs break-all">{text}</span>;
-  return <span className="break-words">{CODE.test(text) && text.length > 2 ? ts(text) : tr(text)}</span>;
+  return <span className="break-words whitespace-pre-wrap">{CODE.test(text) && text.length > 2 ? ts(text) : tr(text)}</span>;
 }
 
 /** Facts that only some records have: whatever the server adds is shown, never hidden because a screen does not know it. `raw` keeps the keys as they are. */
