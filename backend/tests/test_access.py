@@ -7,7 +7,7 @@ from sqlalchemy import select, update
 
 from app.core.config import get_settings
 from app.core.security import generate_totp_code
-from app.models.auth import Grant, LoginHistory, RefreshToken, User, UserSession
+from app.models.auth import Grant, LoginHistory, Notification, RefreshToken, User, UserSession
 from app.models.base import utc_now
 from tests.conftest import API, PASSWORDS, Person, login_as, unique
 
@@ -158,13 +158,15 @@ async def test_a_session_ends_when_nobody_uses_it(client, own_db):
     await person.get("/auth/me", 401)
 
 
-async def test_five_wrong_passwords_lock_the_account(people):
+async def test_five_wrong_passwords_lock_the_account(people, own_db):
     row, person = await new_person(people)
     for _ in range(5):
         r = await person.client.post(f"{API}/auth/login", json={"username": row["username"], "password": "Wrong@2027x"})
         assert r.status_code == 401
     r = await person.client.post(f"{API}/auth/login", json={"username": row["username"], "password": OWN})
     assert r.status_code == 429 and r.json()["error"]["code"] == "ERR_LOCKED"
+    told = (await own_db.execute(select(Notification).where(Notification.title == "An account was locked", Notification.message.startswith(row["username"] + ":")))).scalars().all()
+    assert [n.role_code for n in told] == ["ADMINISTRATOR"]       # SEC-19
 
 
 async def test_enrolment_with_authenticator(client, monkeypatch, own_db):

@@ -77,6 +77,41 @@ async def test_the_whole_way_of_one_file(people, own_db):
     assert (await lead.act("crosswalks", walk, "bind"))["outcome"]["namespace"] == "tbletters"
 
 
+async def test_a_file_as_the_office_typed_it(people, own_db):
+    """The habits of the real file: 21 and 021, dots and `No` in empty boxes, the day of entry as birth date, login names in Khmer."""
+    from app.models.geography import District
+    from app.models.licensing import Identity, NumberSeries, OperationYear, Store
+
+    lead, tag = await people("migration"), unique("")[-4:]
+    year = (await own_db.execute(select(OperationYear).join(NumberSeries, NumberSeries.operation_year_id == OperationYear.id).where(NumberSeries.state == "OPEN").order_by(OperationYear.year_value.desc()).limit(1))).scalar_one().year_value
+    person = {"lastnamekh": "សុខ", "firstnamekh": "តេស្ត\u200b", "lastnameen": f"Test{tag}", "gender": "ស្រី"}
+    data = json.dumps({
+        "tbprovinces": [{"branchcode": 21, "province": "Province", "provincekh": "ខេត្ត"}],
+        "tbdistricts": [{"did": f"T{tag}", "district": f"Town {tag}", "districtkh": "ក្រុង", "branchcode": "021"}],
+        "tbcommunes": [{"cid": f"T{tag}", "commune": f"Commune {tag}", "communekh": "សង្កាត់", "did": f"T{tag}"}],
+        "tbvillages": [{"vid": f"T{tag}", "village": "Kbal Test", "villagekh": "ក្បាល", "cid": f"T{tag}"}],
+        "tbusers": [{"uid": 1, "username": "សុខ តេស្ត", "usernameen": f"Sok T{tag.lower()}", "password": "x"}],
+        "tbcustomers": [{"cid": 1, "nid": "No", "firstnameen": "A", "dob": "2026-11-18 00:00:00", "bvillage": "...", **person}, {"cid": 2, "nid": "no", "firstnameen": "B", "dob": "1980-02-03 00:00:00", **person},
+                        {"cid": 3, "nid": "110099887 (01)", "firstnameen": "C", "dob": "1981-02-03 00:00:00", **person}],
+        "tbletters": [{"lid": 1, "cid": 1, "letterno": 870, "status": 0, "licenceyear": year, "companyname": "Shop", "storenoen": "…", "storenokh": "...", "descriptionen": "…", "dateen": "2026-11-18 00:00:00", "communeen": f"T{tag}", "villageen": "KBAL TEST"}],
+    }, ensure_ascii=False).encode()
+    batch = await upload(lead, data)
+    await lead.act("batches", batch, "stage")
+    assert (await lead.act("batches", batch, "classify-rows"))["outcome"]["held"] == 0
+    assert (await lead.act("batches", batch, "load"))["outcome"] == {"loaded": 9, "held": 0}
+    assert await own_db.scalar(select(func.count(District.id)).where(District.district_code == f"T{tag}")) == 1
+    found = {c.given_en: c for c in (await own_db.execute(select(Customer).where(Customer.family_en == f"Test{tag}"))).scalars()}
+    assert found["A"].dob is None and str(found["B"].dob) == "1980-02-03" and found["A"].given_kh == "តេស្ត" and found["A"].gender == "FEMALE"
+    numbers = (await own_db.execute(select(Identity).where(Identity.customer_id.in_([c.id for c in found.values()])))).scalars().all()
+    assert [n.customer_id for n in numbers] == [found["C"].id]
+    letter = (await own_db.execute(select(Letter).where(Letter.customer_id == found["A"].id))).scalar_one()
+    store = await own_db.get(Store, letter.store_id)
+    assert letter.date_en == "18 November 2026" and letter.description_en is None and store.store_no_en is None and store.village_id
+    assert await own_db.scalar(select(NumberSeries.last_value).join(OperationYear, OperationYear.id == NumberSeries.operation_year_id).where(OperationYear.year_value == year, NumberSeries.state == "OPEN")) >= 870
+    user = (await own_db.execute(select(User).where(User.username == f"sok.t{tag.lower()}"))).scalar_one()
+    assert user.full_name_km == "សុខ តេស្ត" and not user.is_active
+
+
 async def test_the_window_and_the_file_are_checked(people, monkeypatch):
     lead = await people("migration")
     assert (await upload(lead, b"abc", "old.exe", 422))["code"] == "ERR_VALIDATION_FAILED"

@@ -4,6 +4,8 @@ services:
   postgres:
     image: postgres:16-alpine
     restart: unless-stopped
+    # Queries over half a second are noted without the values in them, which may be personal data (NFR-01, SEC-24)
+    command: ["postgres", "-c", "log_min_duration_statement=500", "-c", "log_parameter_max_length=0"]
     environment:
       POSTGRES_DB: ${POSTGRES_DB:-mbl_prod}
       POSTGRES_USER: ${POSTGRES_USER:-mbl_owner}
@@ -103,7 +105,8 @@ services:
 
   # A backup every few minutes, a second copy in a normal folder, and a practice restore every day
   pg_backup:
-    image: postgres:16-alpine
+    image: ${COMPOSE_PROJECT_NAME}-backup
+    build: ./ops
     restart: unless-stopped
     init: true
     environment: &backup_env
@@ -111,6 +114,9 @@ services:
       PGDATABASE: ${POSTGRES_DB:-mbl_prod}
       PGUSER: ${POSTGRES_USER:-mbl_owner}
       PGPASSWORD: ${POSTGRES_PASSWORD:?Run ops/setup.ps1 first}
+      # Encrypts the backups. The previous key opens files from before a change of the key.
+      BACKUP_KEY: ${BACKUP_KEY:?Run ops/setup.ps1 first}
+      BACKUP_PREVIOUS_KEY: ${BACKUP_PREVIOUS_KEY:-}
       BUCKET: mbl-uploads
       BACKUP_EVERY_MINUTES: ${BACKUP_EVERY_MINUTES:-10}
       BACKUP_RETENTION_DAYS: ${BACKUP_RETENTION_DAYS:-35}
@@ -136,7 +142,8 @@ services:
 
   # Started only by ops/restore.ps1
   restore:
-    image: postgres:16-alpine
+    image: ${COMPOSE_PROJECT_NAME}-backup
+    build: ./ops
     profiles: ["restore"]
     environment: *backup_env
     entrypoint: ["sh", "/ops/backup.sh"]
@@ -164,7 +171,7 @@ services:
       - backend
 
   nginx:
-    image: nginx:1.25-alpine
+    image: nginx:1.30-alpine
     restart: unless-stopped
     ports:
       # Plain http for this computer only; every other device uses https, so no password crosses the Wi-Fi in the clear

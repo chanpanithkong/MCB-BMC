@@ -7,15 +7,17 @@
 #   list     show what can be restored
 #   restore <file>   replace the database and add the stored files back (ops/restore.ps1 calls it)
 #   undo     go back to the database from before the last restore
-set -u
-export LC_ALL=C PGCONNECT_TIMEOUT=10
+# Every file is encrypted with BACKUP_KEY (AES-256, GnuPG) before it reaches a disk. Without the key nobody can restore it.
+# By hand, on any computer with GnuPG:  gpg -d db_....dump.gpg > db.dump
+set -u; set -o pipefail
+export LC_ALL=C PGCONNECT_TIMEOUT=10 GNUPGHOME=/tmp/gnupg
 B=${BACKUP_DIR:-/backups}; COPY=${COPY_DIR:-/copy}; DATA=${DATA_DIR:-/data}
 EVERY=${BACKUP_EVERY_MINUTES:-10}; DAYS=${BACKUP_RETENTION_DAYS:-35}; MONTHS=${BACKUP_RETENTION_MONTHS:-12}
 DB=$PGDATABASE; S=$B/.state
 RECENT=12; HOURLY=24
 KEEP=""  # set: clear nothing away
 umask 077
-mkdir -p "$S"
+mkdir -p "$S" "$GNUPGHOME"
 
 say() { echo "$(date '+%Y-%m-%d %H:%M:%S') $*"; }
 put() { printf '%s' "$2" > "$S/$1.tmp" && mv "$S/$1.tmp" "$S/$1"; }
@@ -23,6 +25,32 @@ get() { cat "$S/$1" 2>/dev/null; }
 utc() { date -u '+%Y-%m-%dT%H:%M:%SZ'; }
 sql() { PGOPTIONS='-c client_min_messages=warning' psql -X -At -v ON_ERROR_STOP=1 "$@"; }
 adm() { sql -d postgres "$@"; }
+
+# The key goes through a file descriptor, so it is in no list of processes. The helper that gpg leaves running must not hold our lock (9).
+gpg_with() { # key, options
+  key=$1; shift
+  gpg --batch --quiet --no-symkey-cache --pinentry-mode loopback --passphrase-fd 3 "$@" 3<<KEY 9>&-
+$key
+KEY
+}
+closed() { gpg_with "$BACKUP_KEY" --symmetric --cipher-algo AES256 --compress-algo none; }   # stdin -> stdout
+fits() { [ -n "$(gpg_with "$1" --decrypt "$2" 2> /dev/null | head -c 1 | od -An -tx1)" ]; }   # a wrong key gives nothing at all
+opened() { # file -> stdout; fails when the file is damaged or the key is wrong
+  case "$1" in *.gpg | *.part) ;; *) cat "$1"; return ;; esac
+  use=$BACKUP_KEY
+  [ -z "${BACKUP_PREVIOUS_KEY:-}" ] || fits "$BACKUP_KEY" "$1" || use=$BACKUP_PREVIOUS_KEY
+  gpg_with "$use" --decrypt "$1" 2> /dev/null
+}
+drained() { "$@"; r=$?; cat > /dev/null; return $r; }   # reads to the end, so that gpg checks the whole file
+
+# Backups from before the encryption: a plain file goes only after its encrypted copy was opened and compared
+close_plain() { # folder
+  rm -f "$1"/db_*.part "$1"/files_*.part
+  find "$1" -maxdepth 2 -type f 2>/dev/null | grep -E '/(db_[0-9]{8}_[0-9]{6}\.dump|files_[0-9]{8}_[0-9]{6}\.tar\.gz)$' | while read -r p; do
+    if closed < "$p" > "$p.part" && opened "$p.part" | cmp -s - "$p" && mv "$p.part" "$p.gpg"; then rm -f "$p"; say "encrypted $(basename "$p")"
+    else rm -f "$p.part"; say "FAILED: $(basename "$p") could not be encrypted, it stays as it is"; fi
+  done
+}
 
 # What the back office shows and warns about. Every value here is written by this script, so it needs no escaping.
 write_status() {
@@ -47,7 +75,7 @@ prune() { # folder prefix recent hours days months
 newest() { ls "$1" 2>/dev/null | grep -E "^$2_[0-9]{8}_[0-9]{6}\." | sort | tail -1; }
 
 # Everything that can be restored, also from an earlier database server
-every() { find "$B" "$COPY" -maxdepth 2 -type f -name "$1" 2>/dev/null; }
+every() { find "$B" "$COPY" -maxdepth 2 -type f -name "$1" 2>/dev/null | grep -E '\.(dump|tar\.gz)(\.gpg)?$'; }
 
 # A new, empty database server must never push out the backups of the one that was lost: they move aside and stay for good.
 keep_earlier() { # folder
@@ -55,7 +83,7 @@ keep_earlier() { # folder
   [ "$(cat "$1/.server" 2>/dev/null)" != "$id" ] || return 0
   if [ -n "$(newest "$1" db)$(newest "$1" files)" ]; then
     aside="$1/earlier_$(date '+%Y%m%d_%H%M%S')"; mkdir -p "$aside" || return 1
-    for g in "$1"/db_*.dump "$1"/files_*.tar.gz; do [ ! -f "$g" ] || mv "$g" "$aside/" || return 1; done
+    for g in "$1"/db_*.dump "$1"/files_*.tar.gz "$1"/db_*.dump.gpg "$1"/files_*.tar.gz.gpg; do [ ! -f "$g" ] || mv "$g" "$aside/" || return 1; done
     say "another database server made the backups in $1, moved to $aside"
   fi
   { printf '%s' "$id" > "$1/.server"; } 2>/dev/null
@@ -63,7 +91,7 @@ keep_earlier() { # folder
 
 # A dump counts only when it can be read and holds the tables of the system.
 dump_ok() {
-  pg_restore -l "$1" > /tmp/toc 2>/dev/null && grep -q 'TABLE DATA public users ' /tmp/toc && grep -q 'TABLE DATA public roles ' /tmp/toc
+  opened "$1" | drained pg_restore -l > /tmp/toc 2>/dev/null && grep -q 'TABLE DATA public users ' /tmp/toc && grep -q 'TABLE DATA public roles ' /tmp/toc
 }
 
 fail() { say "FAILED: $1"; put error "$1"; write_status; return 1; }
@@ -73,6 +101,7 @@ file_dirs() { (cd "$DATA" 2>/dev/null && ls -d "minio/$BUCKET" storage 2>/dev/nu
 copy_newest() {
   [ -d "$COPY" ] || { put copy_error "The backup folder is not connected."; return 1; }
   keep_earlier "$COPY" || { say "FAILED: the backup folder cannot be written"; put copy_error "The copy to the backup folder failed. Check that the disk is connected and has free space."; return 1; }
+  close_plain "$COPY"
   for p in db files; do
     f=$(newest "$B" $p); [ -n "$f" ] || continue
     [ -f "$COPY/$f" ] && [ "$(stat -c %s "$COPY/$f")" = "$(stat -c %s "$B/$f")" ] && continue
@@ -85,6 +114,8 @@ copy_newest() {
 }
 
 backup_once() { # force?
+  [ ${#BACKUP_KEY} -ge 16 ] || { fail "The key for the backups is missing."; return 1; }
+  close_plain "$B"
   ready=$(sql -c "select to_regclass('public.users') is not null and to_regclass('public.roles') is not null" 2>/dev/null) || { fail "The database does not answer."; return 1; }
   [ "$ready" = t ] || { say "The database has no tables yet, waiting."; return 2; }
 
@@ -96,10 +127,10 @@ backup_once() { # force?
   if [ "${1:-}" = force ] || [ -z "$last" ] || [ "$sig" != "$(get db_sig)" ]; then
     need=$(( ( $( [ -n "$last" ] && stat -c %s "$B/$last" || echo 0 ) / 1024 ) * 2 + 51200 ))
     [ "$(df -Pk "$B" | awk 'NR==2{print $4}')" -gt "$need" ] || { fail "The disk is almost full."; return 1; }
-    pg_dump -Fc -f "$B/new.part" 2> /tmp/dump.err || { cat /tmp/dump.err; rm -f "${B:?}/new.part"; fail "The database could not be saved."; return 1; }
+    pg_dump -Fc 2> /tmp/dump.err | closed > "$B/new.part" || { cat /tmp/dump.err; rm -f "${B:?}/new.part"; fail "The database could not be saved."; return 1; }
     dump_ok "$B/new.part" || { rm -f "${B:?}/new.part"; fail "The saved file is not complete."; return 1; }
-    mv "$B/new.part" "$B/db_$ts.dump"; put db_sig "$sig"; put last_file "db_$ts.dump"
-    say "saved db_$ts.dump ($(du -h "$B/db_$ts.dump" | cut -f1))"
+    f=db_$ts.dump.gpg; mv "$B/new.part" "$B/$f"; put db_sig "$sig"; put last_file "$f"
+    say "saved $f ($(du -h "$B/$f" | cut -f1))"
   fi
 
   # Pictures and documents, after the database so that every file it names is included
@@ -109,8 +140,8 @@ backup_once() { # force?
     fsig=$(cd "$DATA" && find $dirs -type f -exec stat -c '%n %s %Y' {} + | sort | sha256sum | cut -c1-64)
     if [ -z "$(newest "$B" files)" ] || [ "$fsig" != "$(get files_sig)" ]; then
       # shellcheck disable=SC2086
-      if tar -C "$DATA" -czf "$B/files.part" $dirs && tar -tzf "$B/files.part" > /dev/null; then
-        mv "$B/files.part" "$B/files_$ts.tar.gz"; put files_sig "$fsig"; say "saved files_$ts.tar.gz ($(du -h "$B/files_$ts.tar.gz" | cut -f1))"
+      if tar -C "$DATA" -czf - $dirs | closed > "$B/files.part" && opened "$B/files.part" | drained tar -tzf - > /dev/null; then
+        f=files_$ts.tar.gz.gpg; mv "$B/files.part" "$B/$f"; put files_sig "$fsig"; say "saved $f ($(du -h "$B/$f" | cut -f1))"
       else rm -f "${B:?}/files.part"; fail "The pictures and documents could not be saved."; return 1; fi
     fi
   fi
@@ -125,16 +156,16 @@ backup_once() { # force?
 restore_test() {
   f=$(newest "$B" db); [ -n "$f" ] || return 0
   T=/tmp/restore_test; start=$(date +%s)
-  rm -rf /tmp/restore_test; mkdir -p $T/sock; cp "$B/$f" $T/in.dump; chown -R postgres $T
+  rm -rf /tmp/restore_test; mkdir -p $T/sock; chown -R postgres $T
   asp() { su-exec postgres env -u PGPASSWORD PGHOST=$T/sock PGUSER=postgres PGDATABASE=t "$@"; }
   rows=""
   if asp initdb -D $T/data -E UTF8 -A trust -U postgres > $T/log 2>&1 \
     && asp pg_ctl -D $T/data -w -l $T/server.log -o "-c listen_addresses= -k $T/sock -c fsync=off -c shared_buffers=64MB" start >> $T/log 2>&1 \
     && asp createdb t >> $T/log 2>&1 \
-    && asp pg_restore --no-owner --no-acl --exit-on-error -d t $T/in.dump >> $T/log 2>&1; then
+    && opened "$B/$f" | asp pg_restore --no-owner --no-acl --exit-on-error -d t >> $T/log 2>&1; then
     rows=$(asp psql -X -At -c "select count(*) from users" 2>> $T/log)
   fi
-  files=$(newest "$B" files); [ -z "$files" ] || tar -tzf "$B/$files" > /dev/null 2>&1 || rows=""
+  files=$(newest "$B" files); [ -z "$files" ] || opened "$B/$files" | drained tar -tzf - > /dev/null 2>&1 || rows=""
   if [ -n "$rows" ]; then
     put test_ok_at "$(utc)"; put test_error ""; put test_seconds $(( $(date +%s) - start )); put test_rows "$rows"; put test_day "$(date +%Y%m%d)"
     say "practice restore of $f worked: $rows accounts in $(get test_seconds) s"
@@ -162,15 +193,15 @@ case "${1:-run}" in
   now) KEEP=1; locked; backup_once force ;;  # before a restore: the chosen backup may be the oldest one
   test) locked; restore_test ;;
   health) [ -n "$(find "$S/last_ok_at" -mmin -60 2>/dev/null)" ] ;;
-  list) every 'db_*.dump' | sed 's|.*/||' | grep -E '^db_[0-9]{8}_[0-9]{6}\.dump$' | sort -ru ;;
+  list) every 'db_*' | sed 's|.*/||' | grep -E '^db_[0-9]{8}_[0-9]{6}\.dump(\.gpg)?$' | sort -ru ;;
   restore)
     f=$(basename "${2:-none}"); src=$(every "$f" | head -1)
     [ -n "$src" ] || { say "There is no backup named '$f'."; exit 1; }
     locked
-    dump_ok "$src" || { say "This file is not a complete backup. Nothing was changed."; exit 1; }
+    dump_ok "$src" || { say "This file is not a complete backup, or it was made with another BACKUP_KEY than the one in .env. Nothing was changed."; exit 1; }
     say "reading $f into a new database"
     adm -q -c "drop database if exists ${DB}_restoring" -c "create database ${DB}_restoring" || exit 1
-    if ! pg_restore --no-owner --no-acl --exit-on-error -j 2 -d "${DB}_restoring" "$src"; then
+    if ! opened "$src" | pg_restore --no-owner --no-acl --exit-on-error -d "${DB}_restoring"; then
       adm -q -c "drop database ${DB}_restoring"; say "The restore failed. Nothing was changed."; exit 1
     fi
     # A sign-in that was ended after this backup must not come back to life
@@ -183,8 +214,8 @@ case "${1:-run}" in
     fi
     say "database restored: $(sql -c 'select count(*) from users') accounts"
     # Every archive in turn, oldest first: a picture has its own name for good, so none can replace another. No file is removed.
-    for a in $(every 'files_*.tar.gz' | sed 's|.*/||' | sort -u); do
-      tar -xzf "$(every "$a" | head -1)" -C "$DATA" || { say "The database is restored, but the pictures and documents in $a are not."; exit 1; }
+    for a in $(every 'files_*' | sed 's|.*/||' | sort -u); do
+      opened "$(every "$a" | head -1)" | tar -xzf - -C "$DATA" || { say "The database is restored, but the pictures and documents in $a are not."; exit 1; }
     done
     say "pictures and documents restored" ;;
   undo)

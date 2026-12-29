@@ -78,3 +78,6 @@ desktop.ini
 *.log
 logs/
 backend/erasure_ledger/
+
+# Files of the office: personal data, never in git
+/data/

@@ -289,7 +289,7 @@ async def _letter_extra(ctx: Ctx, row: Letter) -> dict:
 
 register(Resource(
     path="letters", module="lic", model=Letter, title="Letters", ui="UI-LIC-02", api=6, purpose="Issue once per approved decision and retain the original letter number on retry.",
-    label=lambda r: " · ".join(filter(None, [r.letter_no or short(r.id), str(r.civil_date) if r.civil_date else None])), search=["letter_no", "description_en", "description_kh"], editable=["PENDING"], initial_state="PENDING",
+    label=lambda r: " · ".join(filter(None, [r.letter_no or short(r.id), str(r.civil_date) if r.civil_date else None])), search=["letter_no", "description_en", "description_kh"], exact="letter_no", editable=["PENDING"], initial_state="PENDING",
     states=["PENDING", "ISSUED", "SUPERSEDED", "VOIDED", "IMPORTED", "VERIFIED"], duplicate="DUPLICATE_LETTER", place=of_store(Letter.store_id),
     find=lambda like: Letter.store_id.in_(select(Store.id).where(or_(Store.store_no_en.ilike(like, escape="\\"), Store.store_no_kh.ilike(like, escape="\\"), Store.company_id.in_(select(Company.id).where(Company.trading_name.ilike(like, escape="\\")))))),
     fields=[F("letter_no", "Letter no.", required=False, write=False), F("customer_id", "Applicant", ref="customers", required=False, write=False), F("store_id", "Store", ref="stores", required=False, write=False), F("operation_year_id", "Licence year", ref="operation-years", required=False, write=False),

@@ -31,6 +31,7 @@ again when the address of the computer changes. The second one sets the password
 ### After the first sign-in
 - Every member of staff connects an authenticator app. Approvals and exports ask for a fresh code.
 - Keep a copy of `.env` **apart from the backups**. Without `DATA_ENCRYPTION_KEY` the staged Access rows and the authenticator keys in a backup cannot be read.
+- Keep files of the office in `data/`: git ignores this folder, because they hold personal data.
 - Old Access database: set `ACCESS_IMPORT_ENABLED=true` in `.env`, run `docker compose up -d`, upload a copy of the file in Batches, and switch it off when the migration is signed.
 - Set `SERVICE_REGION` and `DATA_REGIONS` in `.env` when service sites and residency rules are in use. As soon as a service site is registered, no letter can be issued without `SERVICE_REGION`. The sample records of a test system have one, so set `SERVICE_REGION=KH-PNH` there.
 
@@ -67,6 +68,12 @@ Make a backup, copy the new files over the old ones and run `ops\setup.ps1` agai
 The `pg_backup` container saves the database and the stored files every 10 minutes, keeps one of each day for 35 days and one of each month for 12 months, copies them to
 `BACKUP_FOLDER` (`backups/`, best on another disk) and practises a restore every day. When this fails, the staff get an alert.
 
+Every file is encrypted (AES-256, GnuPG) with `BACKUP_KEY` from `.env`. **Without this key no backup can be restored.** `ops\setup.ps1` makes the key;
+copy `.env` right after that to a safe place that is not on this computer and not with the backups. Plain backups from an earlier version are encrypted by themselves.
+
+- **New computer:** put the saved `.env` into the project folder and the backup files into `BACKUP_FOLDER`, run `ops\setup.ps1`, then `ops\restore.ps1`.
+- **Change the key:** move the value of `BACKUP_KEY` to `BACKUP_PREVIOUS_KEY`, empty `BACKUP_KEY`, run `ops\setup.ps1` and save `.env` again. The earlier key opens the older files; keep it for 12 months.
+
 ```powershell
 powershell -ExecutionPolicy Bypass -File ops\restore.ps1          # choose a backup from a list
 powershell -ExecutionPolicy Bypass -File ops\restore.ps1 -Undo    # go back to the data from before the restore
@@ -94,6 +101,13 @@ npm run dev          # http://localhost:3000 (proxies /api/v1 to the backend on 
 
 ## Demo accounts
 Published passwords: they work only with `ALLOW_DEMO_LOGINS=true`, for testing. The sign-in page lists them then.
-Sample records are loaded with them on a new database. All accounts are in `backend/app/services/seed_users.py`, for example
+Sample records are loaded with them on a new database. Two licence years of made-up history and work for every desk (192 letters, 129 applicants) come with
+
+```powershell
+docker compose exec backend python -m app.services.demo_year --load
+```
+
+Without `--load` it only shows what it would add. It runs once per database; import an Access file first, then the shops get villages of that file.
+Made-up people have telephone numbers that begin with `000`. All accounts are in `backend/app/services/seed_users.py`, for example
 `administrator`, `registrar`, `intake`, `reviewer`, `policy`, `language`, `privacy`, `operations`, `migration`, `auditor`.
 <!-- __SEED_ACCOUNTS__ -->

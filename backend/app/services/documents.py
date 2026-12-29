@@ -61,6 +61,43 @@ def neutral(value: Any) -> Any:
     return value
 
 
+def _table(pdf: FPDF, shares: list[int], headers: list[str], rows: list[list[Any]]) -> None:
+    """Lines under the rows, headings again on every page. Three times as fast as the table of the library, which measures
+    every cell several times: a register of 10,000 letters is an ordinary report (NFR-28)."""
+    widths = [pdf.epw * share / sum(shares) for share in shares]
+    known: dict[tuple[int, str, str], list[str]] = {}
+
+    def lines_of(at: int, text: str, style: str) -> list[str]:
+        key = (at, text, style)
+        if key not in known:
+            fits = "\n" not in text and pdf.get_string_width(text) <= widths[at] - 2.5
+            known[key] = [text] if fits else pdf.multi_cell(widths[at], 6, text, dry_run=True, output="LINES", align="L") or [""]
+        return known[key]
+
+    def draw(line: list[Any], style: str = "") -> None:
+        pdf.set_font("main", style, 9)
+        cells = [lines_of(at, "" if value is None else str(value), style) for at, value in enumerate(line)]
+        height = 6 * max(len(c) for c in cells) + 2
+        if pdf.will_page_break(height) and pdf.get_y() > pdf.t_margin + 10:
+            pdf.add_page()
+            if not style:
+                draw(headers, "B")
+                pdf.set_font("main", style, 9)
+        top, x = pdf.get_y(), pdf.l_margin
+        for at, cell in enumerate(cells):
+            for number, text in enumerate(cell):
+                if text:
+                    pdf.set_xy(x, top + 1 + 6 * number)
+                    pdf.cell(widths[at], 6, text)
+            x += widths[at]
+        pdf.line(pdf.l_margin, top + height, x, top + height)
+        pdf.set_xy(pdf.l_margin, top + height)
+
+    draw(headers, "B")
+    for row in rows:
+        draw(row)
+
+
 def table_pdf(title: str, subtitle: str, authority: str, headers: list[str], rows: list[list[Any]], created: datetime, generated: str) -> bytes:
     pdf = new_pdf(created, "L" if len(headers) > 5 else "P")
     pdf.alias_nb_pages()
@@ -84,11 +121,7 @@ def table_pdf(title: str, subtitle: str, authority: str, headers: list[str], row
     pdf.ln(3)
     pdf.set_font("main", "", 9)
     widths = [min(max([len(str(h)), *(len(str(r[i] if r[i] is not None else "")) for r in rows[:300])], default=6), 40) + 4 for i, h in enumerate(headers)]
-    with pdf.table(col_widths=tuple(widths), line_height=6, padding=1, borders_layout="HORIZONTAL_LINES") as table:
-        for line in [headers, *rows]:
-            row = table.row()
-            for value in line:
-                row.cell("" if value is None else str(value))
+    _table(pdf, widths, headers, rows)
     return bytes(pdf.output())
 
 

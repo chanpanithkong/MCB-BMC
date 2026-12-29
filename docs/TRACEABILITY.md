@@ -105,7 +105,7 @@ Update this file as each requirement is implemented. `O` (optional) requirements
 | FR-098 | M | M10 | Inspect report runs | API-RPT-016, API-RPT-018 | UI-RPT-04 | AC-098 AT-098 | done | test_foundation.py (every list) |
 | FR-099 | M | M10 | Expire exports | API-RPT-025 | UI-RPT-05 | AC-099 AT-099 ; TS-050 | done | test_reporting.py ac099, sec38 |
 | FR-100 | M | M10 | Inspect exports | API-RPT-021, API-RPT-023 | UI-RPT-05 | AC-100 AT-100 | done | test_foundation.py (every list) |
-| FR-101 | M | M11 | Stage batches | API-MIG-005 | UI-MIG-01 | AC-101 AT-101 ; TS-051 | done | test_migration.py; Batches are made by upload only: POST /batches answers 422 UPLOAD_NEEDED |
+| FR-101 | M | M11 | Stage batches | API-MIG-005 | UI-MIG-01 | AC-101 AT-101 ; TS-051 | done | test_migration.py; Batches are made by upload only: POST /batches answers 422 UPLOAD_NEEDED. Tried with the real file of 28 December 2026: 933 of 933 rows loaded, numbers equal. Codes 21 and 021 are one code; dots, `No` as identity number and the day of entry as birth date count as empty; an open number series goes on after the highest imported number |
 | FR-102 | M | M11 | Inspect batches | API-MIG-001, API-MIG-003 | UI-MIG-01 | AC-102 AT-102 | done | test_foundation.py (every list) |
 | FR-103 | M | M11 | Classify source rows | API-MIG-009 | UI-MIG-02 | AC-103 AT-103 ; TS-052 | done | test_migration.py; Source rows come from a batch; they cannot be created or changed by hand |
 | FR-104 | M | M11 | Inspect source rows | API-MIG-006, API-MIG-008 | UI-MIG-02 | AC-104 AT-104 | done | test_foundation.py (every list) |
@@ -197,3 +197,89 @@ Update this file as each requirement is implemented. `O` (optional) requirements
 - **Rank (FR-095):** by the key of the old database, otherwise by letter number, from the highest down.
 - **Exports** can be fetched for 15 minutes and need a fresh code; housekeeping then removes the file. The frozen report stays.
 - **Comparison with the old report** uses its old filter only to check the migration. The monthly totals never come from it.
+
+## Quality requirements (NFR)
+**met** = built and checked; **part** = the note says what is missing; **open** = not built or not tested; **office** = needs people, contracts or infrastructure outside the program.
+Measured in December 2026 on one ordinary computer with Docker, 100,000 applicants and 500,000 letters.
+
+| NFR | Status | How, or what is missing |
+|---|---|---|
+| NFR-01 | part | Index for the newest records of every list; queries over 500 ms are logged without their values. Lists 40 to 130 ms. A search for a part of a name or number takes about 550 ms and the last page of 500,000 letters 650 ms, above the 200 ms. No alert on slow queries |
+| NFR-02, 45 | office | Service levels |
+| NFR-03 | part | Updates only add columns and indexes, but the containers restart; there is no notice of maintenance |
+| NFR-04 | part | Committed work is safe on the disk. No continuous WAL archive: when the disk is lost, up to 10 minutes are lost |
+| NFR-05 | met | A backup every 10 minutes, below the 15 minutes |
+| NFR-06 | part | `ops/restore.ps1`, a practice restore runs by itself. The quarterly drill is for the office |
+| NFR-07 | met | `Idempotency-Key`, kept for 24 hours |
+| NFR-08 | part | Messages are repeated up to 4 times and failures are shown. Other jobs run again with the next pass; failures are only in the log |
+| NFR-09 | part | Files are in object storage, sessions in the database. The program runs as one process; more need a shared counter for sign-in attempts |
+| NFR-10 | part | One package per layer instead of one per module; no import rules in a pipeline |
+| NFR-11 | part | `app/services/upgrade.py` adds what is missing at every start, instead of Alembic scripts |
+| NFR-12 | met | `/api/v1`, OpenAPI |
+| NFR-13 | part | Automatic axe check of lists, panels and create forms of the main roles: no findings. No manual review |
+| NFR-14 | open | Tested in Chromium only |
+| NFR-15, 31 | met | Shaped with HarfBuzz and the bundled font Kantumruy Pro instead of Noto Sans Khmer |
+| NFR-16 | part | No text without Khmer. **No native speaker has reviewed the Khmer** |
+| NFR-17 | met | |
+| NFR-18 | met | Fees `NUMERIC(18,4)`, `Decimal` in all calculations, no float columns |
+| NFR-19 | met | |
+| NFR-20 | met | `/health/live`, `/health/ready` |
+| NFR-21 | part | 35 daily and 12 monthly database backups, second folder, all encrypted with AES-256. No WAL archive |
+| NFR-22 | part | Images do not run as root. Some follow a tag instead of a fixed version. The MinIO image (`bitnamilegacy`) gets no updates any more; it answers only inside the Docker network |
+| NFR-23, 24 | met | |
+| NFR-25 | met | 50 staff at the same time, 1,000 searches, no error |
+| NFR-26 | part | Exact number at peak load: p50 about 40 ms; p95 between 269 and 313 ms in four runs, so at the limit of 300 ms |
+| NFR-27 | part | Normal issue far below 2 seconds. When 100 are issued at the same moment, p95 is 4.6 seconds |
+| NFR-28 | met | 20,000 rows: CSV 0.7 s, Excel 2.7 s, PDF 33 s. Made in a thread of the program, others keep working |
+| NFR-29 | met | 100 at the same moment: all succeeded. The index `uq_letter_number` does not allow a number twice |
+| NFR-30 | part | Repeated requests give one certificate; not tested by stopping the process |
+| NFR-32 | met | Reconciliation blocks the start |
+| NFR-33 | office | Trial with 10 clerks |
+| NFR-34 | met | |
+| NFR-35 | open | PDF checked on the screen, not on a real printer |
+| NFR-36, 48 | open | Pages are checked at 390 px and desktop width, not at 768 px and not with doubled labels |
+| NFR-37, 38 | met | |
+| NFR-39 | part | Practice restore and validation of a recovery run; the monthly drill is for the office |
+| NFR-40 | part | Nothing needs the internet after installation; no trial of a whole day |
+| NFR-41 | part | 94% line coverage of the phase 4 code; branch coverage not measured |
+| NFR-42 | met | Row-level security, tests with two authorities |
+| NFR-43, 44 | open | Ten authorities for 30 minutes and 20 network partitions were not simulated |
+| NFR-46 | office | Regional drill |
+| NFR-47 | part | Incidents and alerts exist. Nobody is paged until channels are set up in Settings > Messaging |
+| NFR-49 | open | Not completed with the keyboard only |
+| NFR-50 | met | Checked at 320 px, which equals 400% of 1280 |
+| NFR-51 | met | Erasures are applied again at every start |
+| NFR-52 | part | Limits of a month tested; not 12 months for two offices |
+
+## Security requirements (SEC)
+| SEC | Status | How, or what is missing |
+|---|---|---|
+| SEC-01 | met | Argon2id, 64 MiB, 3 passes |
+| SEC-02 | part | EdDSA, 15 minutes, `kid`; the key before the last change still works. Changing it every 90 days is up to operations |
+| SEC-03 | met | Renewal token only in an HttpOnly, SameSite=Strict cookie; 30 minutes idle, 12 hours in total |
+| SEC-04 | met | Locked for 15 minutes after 5 failures; without the optional CAPTCHA |
+| SEC-05, 06 | met | |
+| SEC-07 | part | TLS 1.2 and 1.3, HSTS except on localhost. The certificate is self-made until the office installs its own |
+| SEC-08 to 12 | met | Double-submit CSRF token, CSP with nonces |
+| SEC-13 | part | Secrets in `.env`, made by `ops/setup.ps1`; no secrets manager |
+| SEC-14 | part | Encrypted with AES-256 before they are written; own key in `.env`, of which the office keeps a copy elsewhere. The program does not ask for a second person before a restore |
+| SEC-15 | part | By nginx for each address: sign-in 10 a minute, all else 1,200 a minute, because an office shares one address. Not for each user |
+| SEC-16 | met | Unknown fields are refused |
+| SEC-17 | met | Type by content, pictures drawn again, ClamAV |
+| SEC-18 | part | Chained events, checked daily with an alert; no copy on write-once storage |
+| SEC-19 | part | Alerts for locked accounts, a broken chain and data in a wrong region; other events are recorded without an alert |
+| SEC-20, 21 | part | pip-audit, npm audit and Bandit were run by hand in December 2026; there is no build pipeline, SBOM or DAST. CVE-2026-137940 in Pillow has no corrected version yet |
+| SEC-22 | office | Independent penetration test |
+| SEC-23 | part | No root user, application role without ownership. File systems are not read-only |
+| SEC-24 | part | No secrets in the log; how long it is kept is up to the office |
+| SEC-25 | n/a | There are no customer links in this system |
+| SEC-26, 27, 40 | met | Which law applies has to be confirmed (Appendix M) |
+| SEC-28 to 32 | met | |
+| SEC-33 | part | Identity numbers are encrypted with their own key. Disk encryption (BitLocker) is up to the office |
+| SEC-34 to 39, 41 | met | SSO only tested with a simulated provider |
+
+## Endpoints that differ from the SRS
+383 of 393 exist. The 10 missing ones are `PATCH` on records that nobody may change by their nature: sessions, certificates, periods, district totals, monthly rows, exports, import batches, crosswalks, reconciliations and service sites.
+
+## Decisions of the office
+OD-01 to OD-17 (SRS Appendix M) are all still open.

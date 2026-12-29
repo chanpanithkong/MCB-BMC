@@ -287,3 +287,11 @@ async def test_prefix_and_last_number_may_be_emptied_in_a_draft(people, office):
     row = await approver.create("number-series", operation_year_id=year["id"], prefix="A-", last_value=5)
     row = await approver.patch("number-series", row, prefix=None, last_value=None)
     assert row["prefix"] == "" and row["last_value"] == 0
+
+
+async def test_nfr26_the_exact_number_comes_alone(people):
+    """114 finds letter 114, not every letter with 114 in it. A part of a number still finds all of them."""
+    approver = await people("approver")
+    numbers = lambda rows: {r["letter_no"] for r in rows}  # noqa: E731
+    assert numbers(await approver.get("/letters?q=114")) == numbers(await approver.get("/letters?letter_no=114")) == {"114"}
+    assert {"110", "112", "114"} <= numbers(await approver.get("/letters?q=11&page_size=100"))

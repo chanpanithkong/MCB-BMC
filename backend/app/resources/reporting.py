@@ -4,6 +4,7 @@ A letter belongs to the month of its local issue date and to the district that w
 A letter that replaces a misprint is no second case: it is listed, but not counted. A void does not take the letter out of its month; it is
 listed in the month in which it took effect.
 """
+import asyncio
 import re
 import uuid
 from collections import Counter
@@ -317,11 +318,11 @@ async def _export_file(ctx: Ctx, row: Export) -> None:
     chosen = " · ".join(str(v) for v in run.filter_json.values() if v)
     now = utc_now()
     if row.file_format == "csv":
-        data = documents.csv_file(columns, rows)
+        data = await asyncio.to_thread(documents.csv_file, columns, rows)
     elif row.file_format == "xlsx":
-        data = documents.workbook(title, columns, rows)
+        data = await asyncio.to_thread(documents.workbook, title, columns, rows)
     else:
-        data = documents.table_pdf(title, f"{chosen}. As of {as_utc(run.as_of).astimezone(ctx.me.zone):%Y-%m-%d %H:%M} {run.zone_id} · {run.digest[:12]}", f"{ctx.tenant.office_code} · {ctx.tenant.office_name}", columns, rows, now, f"{now.astimezone(ctx.me.zone):%Y-%m-%d %H:%M} · {ctx.me.username}")
+        data = await asyncio.to_thread(documents.table_pdf, title, f"{chosen}. As of {as_utc(run.as_of).astimezone(ctx.me.zone):%Y-%m-%d %H:%M} {run.zone_id} · {run.digest[:12]}", f"{ctx.tenant.office_code} · {ctx.tenant.office_name}", columns, rows, now, f"{now.astimezone(ctx.me.zone):%Y-%m-%d %H:%M} · {ctx.me.username}")
     await keep(row, ctx.tenant.id, data, row.file_format, documents.file_type(row.file_format))
     await ctx.db.flush()
 

@@ -12,6 +12,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.api.v1.notifications import notify
 from app.core import tenancy
 from app.core.config import get_settings
 from app.core.database import get_db
@@ -105,6 +106,7 @@ async def _failed(db: AsyncSession, request: Request, user: User, reason: str) -
     if user.failed_logins >= MAX_FAILURES:
         user.locked_until, user.failed_logins = utc_now() + LOCK_FOR, 0
         await emit_event(db, "users.locked", f"users:{user.id}", user.username)
+        await notify(db, title="An account was locked", message=f"{user.username}: {MAX_FAILURES} failed attempts to sign in.", severity="WARNING", href="/users", role_code="ADMINISTRATOR", category="incident")
     db.add(_history(request, user, False, reason))
     await db.commit()
 

@@ -21,7 +21,7 @@ function Test-Ok([string]$what) { if ($LASTEXITCODE -ne 0) { Write-Host "Stopped
 
 if (Test-Path $envFile) { $lines = @([IO.File]::ReadAllLines($envFile)) } else { $lines = @('# Secrets of this installation. Keep a copy in a safe place, never in git.') }
 $made = @()
-foreach ($name in 'POSTGRES_PASSWORD', 'APP_DB_PASSWORD', 'MINIO_ROOT_PASSWORD', 'JWT_SECRET_KEY', 'DATA_ENCRYPTION_KEY', 'MESSAGING_SECRET_KEY') {
+foreach ($name in 'POSTGRES_PASSWORD', 'APP_DB_PASSWORD', 'MINIO_ROOT_PASSWORD', 'JWT_SECRET_KEY', 'DATA_ENCRYPTION_KEY', 'MESSAGING_SECRET_KEY', 'BACKUP_KEY') {
     $line = $lines | Where-Object { $_ -match "^$name=" } | Select-Object -Last 1
     $value = if ($line) { $line.Substring($name.Length + 1).Trim().Trim('"') } else { '' }
     if ($value -and $value -notmatch '^change_me') { continue }
@@ -33,7 +33,7 @@ foreach ($name in 'POSTGRES_PASSWORD', 'APP_DB_PASSWORD', 'MINIO_ROOT_PASSWORD',
 if ($made) {
     # The database keeps its password inside, so it changes first. Without a running database the new one is set at its first start.
     if ($made -contains 'POSTGRES_PASSWORD' -or $made -contains 'JWT_SECRET_KEY') {
-        $env:POSTGRES_PASSWORD = 'not-used-here'; $env:MINIO_ROOT_PASSWORD = 'not-used-here'; $env:JWT_SECRET_KEY = 'not-used-here'; $env:APP_DB_PASSWORD = 'not-used-here'; $env:DATA_ENCRYPTION_KEY = 'not-used-here'
+        $env:POSTGRES_PASSWORD = 'not-used-here'; $env:MINIO_ROOT_PASSWORD = 'not-used-here'; $env:JWT_SECRET_KEY = 'not-used-here'; $env:APP_DB_PASSWORD = 'not-used-here'; $env:DATA_ENCRYPTION_KEY = 'not-used-here'; $env:BACKUP_KEY = 'not-used-here'
         $running = docker compose ps -q postgres
         $volume = docker volume ls -q --filter "name=^$(((docker compose config --format json | Out-String) | ConvertFrom-Json).volumes.pg_data.name)$"
         if ($volume -and -not $running) { Write-Host 'The database is stopped. Start it first: docker compose start postgres'; exit 1 }
@@ -49,7 +49,7 @@ if ($made) {
                 Test-Ok 'the database password could not be changed.'
             }
         }
-        Remove-Item Env:POSTGRES_PASSWORD, Env:MINIO_ROOT_PASSWORD, Env:JWT_SECRET_KEY, Env:APP_DB_PASSWORD, Env:DATA_ENCRYPTION_KEY
+        Remove-Item Env:POSTGRES_PASSWORD, Env:MINIO_ROOT_PASSWORD, Env:JWT_SECRET_KEY, Env:APP_DB_PASSWORD, Env:DATA_ENCRYPTION_KEY, Env:BACKUP_KEY
     }
     [IO.File]::WriteAllLines($envFile, [string[]]$lines, $utf8)
     Write-Host "New secrets saved in ${envFile}: $($made -join ', ')"
@@ -91,4 +91,10 @@ docker compose --progress quiet restart nginx
 $http = (docker compose port nginx 80).Split(':')[-1]; $https = (docker compose port nginx 443).Split(':')[-1]
 Write-Host "`nReady.`n  On this computer: http://localhost:$http"
 foreach ($a in $addresses) { Write-Host "  On other devices: https://${a}:$https   (certificate, once per device: https://${a}:$https/certificate.crt)" }
+if ($made -contains 'BACKUP_KEY') {
+    Write-Host "`n  IMPORTANT: the backups are encrypted with the new BACKUP_KEY in ${envFile}."
+    Write-Host '  Copy that file now to a safe place that is NOT on this computer and NOT with the backups.'
+    Write-Host '  If this computer is lost and the key with it, no backup can be restored.'
+    Write-Host '  Backups of another installation need its key: enter it there as BACKUP_PREVIOUS_KEY.'
+}
 Write-Host "  First administrator password: docker compose exec backend python -m app.set_password admin"

@@ -1,4 +1,5 @@
 """Endpoints that are more than list, create, change and one action: uploads, files, checks for other modules, reports."""
+import asyncio
 import re
 import uuid
 from datetime import date, datetime, timedelta
@@ -192,11 +193,11 @@ async def run_report(code: str, request: Request, date_from: Optional[date] = No
     await db.commit()
     now = utc_now()
     if format == "csv":
-        data = documents.csv_file(report.columns, rows)
+        data = await asyncio.to_thread(documents.csv_file, report.columns, rows)
     elif format == "xlsx":
-        data = documents.workbook(report.title, report.columns, rows)
+        data = await asyncio.to_thread(documents.workbook, report.title, report.columns, rows)
     else:
         if len(rows) > 5000:
             raise unprocessable("REPORT_TOO_LONG", "More than 5,000 lines. Choose a shorter period or Excel.", "លើសពី 5,000 ជួរ។ សូមជ្រើសរើសរយៈពេលខ្លីជាងនេះ ឬ Excel។", [{"field": "date_from"}])
-        data = documents.table_pdf(f"{report.code} {report.title}", f"{start} – {end}. {report.note}".strip(), f"{me.tenant.office_code} · {me.tenant.office_name}", report.columns, rows, now, f"{now.astimezone(me.zone):%Y-%m-%d %H:%M} · {me.username}")
+        data = await asyncio.to_thread(documents.table_pdf, f"{report.code} {report.title}", f"{start} – {end}. {report.note}".strip(), f"{me.tenant.office_code} · {me.tenant.office_name}", report.columns, rows, now, f"{now.astimezone(me.zone):%Y-%m-%d %H:%M} · {me.username}")
     return download(data, f"{report.code}_{start}_{end}.{format}", format)

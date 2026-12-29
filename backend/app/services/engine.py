@@ -150,6 +150,7 @@ class Resource:
     scope: Optional[Callable[[CurrentUser], Any]] = None      # further condition on every read, e.g. only the own authority
     place: Optional[Callable[[Any], Any]] = None              # records of a district: gets the villages of the person, gives the condition
     find: Optional[Callable[[str], Any]] = None               # further places in which the search looks, gets the LIKE text
+    exact: str = ""                       # the number people look for: when it exists as typed, the search shows only that (NFR-26)
     duplicate: str = "DUPLICATE_RECORD"
     parent: Optional[str] = None              # field that selects the parent in choices
     initial_state: str = "DRAFT"
@@ -366,12 +367,14 @@ def build_router(res: Resource) -> APIRouter:
             try:
                 stmt = stmt.where(model.id == uuid.UUID(text))     # the reference of a record finds only that record
             except ValueError:
-                stmt = stmt.where(matching(model, res.search, text, res.find))
+                number = columns[res.exact] == text if res.exact else None
+                known = number is not None and await db.scalar(visible(res, me).with_only_columns(model.id).where(number).limit(1))
+                stmt = stmt.where(number if known else matching(model, res.search, text, res.find))
         if state and not res.append_only:
             stmt = stmt.where(model.state == state)
         for f in res.fields:
             value = request.query_params.get(f.name)
-            if value and f.name in columns and (f.ref or f.options or f.kind == "bool"):
+            if value and f.name in columns and (f.ref or f.options or f.kind == "bool" or f.name == res.exact):
                 try:
                     stmt = stmt.where(columns[f.name] == (uuid.UUID(value) if f.ref else value == "true" if f.kind == "bool" else value))
                 except ValueError:

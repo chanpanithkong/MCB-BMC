@@ -49,6 +49,13 @@ ITEMS = {"IDENTITY": ("Identity card of the applicant", "អត្តសញ្�
 LONG_ADDRESS = "តូបលេខ ០០៧ ផ្ទះលេខ ១២៨ ផ្លូវលេខ ២៧១ ក្រុម ១២ ភូមិ ៤ សង្កាត់ផ្សារថ្មីទី១ ខណ្ឌដូនពេញ រាជធានីភ្នំពេញ ព្រះរាជាណាចក្រកម្ពុជា"
 
 
+def sample_page(words: str) -> bytes:
+    page, out = Image.new("RGB", (900, 560), "white"), io.BytesIO()
+    ImageDraw.Draw(page).multiline_text((60, 60), f"SAMPLE DOCUMENT\n\n{words}\n\nMade by the program for training.", fill="black", font=ImageFont.load_default(36))
+    page.save(out, "PNG")
+    return out.getvalue()
+
+
 async def seed_demo_data(tenant_id: uuid.UUID) -> None:
     async with tenancy.tenant_session(tenant_id) as db:
         if await db.scalar(select(func.count(Jurisdiction.id))):
@@ -163,10 +170,7 @@ async def seed_demo_data(tenant_id: uuid.UUID) -> None:
 
         async def sample(application, position, words, scan_result, state):
             """A drawn page that says it is a sample."""
-            page, out = Image.new("RGB", (900, 560), "white"), io.BytesIO()
-            ImageDraw.Draw(page).multiline_text((60, 60), f"SAMPLE DOCUMENT\n\n{words}\n\nMade by the program for training.", fill="black", font=ImageFont.load_default(36))
-            page.save(out, "PNG")
-            data, key = out.getvalue(), attachments.new_key(tenant_id, "png")
+            data, key = sample_page(words), attachments.new_key(tenant_id, "png")
             storage = await store_object(key, data, "image/png")
             return await add(Evidence(application_id=application.id, requirement_id=position.id, object_key=key, digest=attachments.digest(data), file_name=f"sample-{position.item_code.lower()}.png", content_type="image/png",
                                       size_bytes=len(data), storage=storage, scan_result=scan_result, state=state, created_by=clerk))

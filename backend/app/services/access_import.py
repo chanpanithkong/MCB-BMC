@@ -11,6 +11,7 @@ import uuid
 from collections import Counter
 from datetime import date, datetime
 from pathlib import Path
+from types import SimpleNamespace
 from typing import Any, Optional
 
 from openpyxl import load_workbook
@@ -22,7 +23,7 @@ from app.core.exceptions import AppException, conflict, unprocessable
 from app.core.security import data_cipher, match_key, number_hint
 from app.models.auth import User
 from app.models.geography import Commune, District, Province, Village
-from app.models.licensing import Address, Company, Customer, Identity, Letter, LetterSnapshot, OperationYear, Store
+from app.models.licensing import Address, Company, Customer, Identity, Letter, LetterSnapshot, NumberSeries, OperationYear, Store
 from app.models.migration import Batch, Crosswalk, MigrationException, Reconciliation, SourceRow
 
 # Only these columns ever reach the staging area. `password` and `Ethnicity` are left out on purpose.
@@ -177,8 +178,13 @@ async def _parent(db: AsyncSession, row: SourceRow, data: dict[str, str]) -> Opt
     column, table = PARENTS[row.table_name]
     linked = (await db.execute(select(MigrationException.linked_row_id).where(MigrationException.source_row_id == row.id, MigrationException.linked_row_id.is_not(None)).order_by(MigrationException.created_at.desc()).limit(1))).scalar_one_or_none()
     stmt = select(SourceRow).where(SourceRow.table_name == table)       # the table is part of the key: customer 4 is not commune 4
-    stmt = stmt.where(SourceRow.id == linked) if linked else stmt.where(SourceRow.batch_id == row.batch_id, SourceRow.source_key == data.get(column, ""))
-    return (await db.execute(stmt)).scalar_one_or_none()
+    if linked:
+        return (await db.execute(stmt.where(SourceRow.id == linked))).scalar_one_or_none()
+    key = data.get(column, "")
+    # The old file writes one province code as 21 and as 021. Another number of zeros counts only when a single row fits.
+    keys = {key, *(key.lstrip("0").zfill(n) for n in range(1, 5))} if re.fullmatch(r"\d+", key, re.ASCII) else {key}
+    found = {r.source_key: r for r in (await db.execute(stmt.where(SourceRow.batch_id == row.batch_id, SourceRow.source_key.in_(keys)))).scalars()}
+    return found.get(key) or (next(iter(found.values())) if len(found) == 1 else None)
 
 
 async def classify(db: AsyncSession, row: SourceRow) -> str:
@@ -209,10 +215,27 @@ class Held(Exception):
     """This row cannot be loaded; the text says why."""
 
 
+INVISIBLE = "\u200b\u200c\u200d\ufeff\u00a0"
+GENDERS = {"ស្រី": "FEMALE", "ប្រុស": "MALE", "female": "FEMALE", "male": "MALE", "f": "FEMALE", "m": "MALE"}
+
+
+def _said(data: dict[str, str]) -> dict[str, str]:
+    """What the old file really says: without invisible signs around a value, and without the dots typed into empty boxes."""
+    clean = {k: v.strip(INVISIBLE + " \t\r\n") for k, v in data.items()}
+    return {k: v for k, v in clean.items() if v.strip(".…-_ ")}
+
+
+def _identity_number(text: Optional[str]) -> Optional[str]:
+    """`No` is not a number: all people without a card would look like one person. The (01) after a number counts the cards."""
+    number = re.sub(r"\s*\(\d{1,2}\)$", "", text or "")
+    return number if re.search(r"\d", number) else None
+
+
 def _day(text: Optional[str]) -> Optional[date]:
+    text = re.sub(r"[ T]\d\d:\d\d(:\d\d)?$", "", (text or "").strip())
     for pattern in ("%Y-%m-%d", "%d/%m/%Y", "%d-%m-%Y", "%d %B %Y", "%B %d, %Y"):
         try:
-            return datetime.strptime((text or "").split(" 00:00")[0].strip(), pattern).date()
+            return datetime.strptime(text, pattern).date()
         except ValueError:
             continue
     return None
@@ -226,14 +249,28 @@ async def _target_of(db: AsyncSession, row: SourceRow, data: dict[str, str]) -> 
     return uuid.UUID(found)
 
 
-async def _village_of(db: AsyncSession, data: dict[str, str], prefix: str) -> Optional[uuid.UUID]:
-    """A village counts only when village and commune of the source agree with the register."""
+async def _village_of(db: AsyncSession, data: dict[str, str], prefix: str, batch_id: uuid.UUID) -> Optional[uuid.UUID]:
+    """A village counts only when village and commune of the source agree with the register. Places of the same file go first."""
     village, commune = data.get(f"{prefix}village"), data.get(f"{prefix}commune")
     if not village or not commune:
         return None
     rows = (await db.execute(select(Village.id).join(Commune, Commune.id == Village.commune_id).where(
         (Village.village_code == village) | (Village.name_en == village) | (Village.name_kh == village), (Commune.commune_code == commune) | (Commune.name_en == commune) | (Commune.name_kh == commune)))).scalars().all()
+    if len(rows) > 1:
+        own = set((await db.execute(select(Crosswalk.target_id).join(SourceRow, SourceRow.id == Crosswalk.source_row_id).where(SourceRow.batch_id == batch_id, Crosswalk.target_id.in_([str(r) for r in rows])))).scalars())
+        rows = [r for r in rows if str(r) in own]
     return rows[0] if len(rows) == 1 else None
+
+
+async def _village_of_letter(db: AsyncSession, row: SourceRow, data: dict[str, str]) -> Optional[uuid.UUID]:
+    """A letter names the commune by its key in the old file and the village by name or key."""
+    key = data.get("communeen") or data.get("communekh")
+    commune = await db.scalar(select(Crosswalk.target_id).join(SourceRow, SourceRow.id == Crosswalk.source_row_id).where(SourceRow.batch_id == row.batch_id, SourceRow.table_name == "tbcommunes", SourceRow.source_key == key, Crosswalk.state == "BOUND")) if key else None
+    names = {data[n].casefold() for n in ("villageen", "villagekh") if data.get(n)}
+    if not commune or not names:
+        return None
+    found = [v.id for v in (await db.execute(select(Village).where(Village.commune_id == uuid.UUID(commune)))).scalars() if names & {v.village_code, v.name_en.casefold(), v.name_kh.strip(INVISIBLE)}]
+    return found[0] if len(found) == 1 else None
 
 
 async def _place(db: AsyncSession, row: SourceRow, data: dict[str, str], model, code_field: str, stem: str, parent_field: Optional[str]) -> uuid.UUID:
@@ -252,7 +289,7 @@ async def _place(db: AsyncSession, row: SourceRow, data: dict[str, str], model, 
 
 
 async def _load(db: AsyncSession, tenant_id: uuid.UUID, row: SourceRow, data: dict[str, str]) -> uuid.UUID:
-    table = row.table_name
+    table, source, data = row.table_name, data, _said(data)
     if table == "tbprovinces":
         return await _place(db, row, data, Province, "branch_code", "province", None)
     if table == "tbdistricts":
@@ -271,6 +308,8 @@ async def _load(db: AsyncSession, tenant_id: uuid.UUID, row: SourceRow, data: di
         new: Any = OperationYear(year_value=label, opens_on=date(int(label), 1, 1), closes_on=date(int(label), 12, 31), state="LEGACY")
     elif table == "tbusers":
         login = (data.get("username") or "").lower()
+        if not login.isascii() and data.get("usernameen"):       # the old program had names in Khmer here; nobody can sign in with this profile anyway
+            login = ".".join(data["usernameen"].lower().split())
         if not re.fullmatch(r"[a-z0-9._-]{3,60}", login):
             raise Held("The login name is empty or has other characters than letters, digits, dot, hyphen")
         from app.core.database import AsyncSessionLocal
@@ -279,19 +318,25 @@ async def _load(db: AsyncSession, tenant_id: uuid.UUID, row: SourceRow, data: di
             taken = await every.scalar(select(func.count(User.id)).where(User.username == login))
         if taken:
             raise Held(f"The login name {login} is used already")
-        new = User(username=login, full_name_en=" ".join(filter(None, [data.get("firstname"), data.get("lastname")]))[:120] or data.get("usernameen", login)[:120], gender=data.get("gender"),
+        new = User(username=login, full_name_en=" ".join(filter(None, [data.get("firstname"), data.get("lastname")]))[:120] or data.get("usernameen", login)[:120],
+                   full_name_km=data["username"][:120] if data.get("username") and not data["username"].isascii() else None, gender=data.get("gender"),
                    division=(data.get("division") or "")[:120], position=(data.get("position") or "")[:120], phone=(data.get("phonenumber") or "")[:30] or None, state="PENDING", is_active=False)
     elif table == "tbcustomers":
-        new = Customer(family_kh=data.get("lastnamekh"), given_kh=data.get("firstnamekh"), family_en=data.get("lastnameen"), given_en=data.get("firstnameen"), dob=_day(data.get("dob")),
-                       gender=(data.get("gender") or "")[:20] or None, nationality=(data.get("nationality") or "")[:60] or None, phone=(data.get("phonenumber") or "")[:40] or None, state="LEGACY")
+        born, copied = _day(data.get("dob")), await db.scalar(select(Batch.captured_at).where(Batch.id == row.batch_id))
+        if born and born.year >= copied.year:      # the old form proposed the day of the entry; nobody has typed a birth date there
+            born = None
+        gender = data.get("gender") or ""
+        new = Customer(family_kh=data.get("lastnamekh"), given_kh=data.get("firstnamekh"), family_en=data.get("lastnameen"), given_en=data.get("firstnameen"), dob=born,
+                       gender=GENDERS.get(gender.lower(), gender[:20]) or None, nationality=(data.get("nationality") or "")[:60] or None, phone=(data.get("phonenumber") or "")[:40] or None, state="LEGACY")
         db.add(new)
         await db.flush()
-        if data.get("nid"):
-            db.add(Identity(customer_id=new.id, nid_ciphertext=data_cipher().encrypt(data["nid"].encode()).decode(), nid_match_key=match_key(str(tenant_id), data["nid"]), nid_hint=number_hint(data["nid"]), state="LEGACY"))
+        number = _identity_number(data.get("nid"))
+        if number:
+            db.add(Identity(customer_id=new.id, nid_ciphertext=data_cipher().encrypt(number.encode()).decode(), nid_match_key=match_key(str(tenant_id), number), nid_hint=number_hint(number), state="LEGACY"))
         for prefix, kind in (("b", "BIRTH"), ("c", "CURRENT")):
             path = {level: data[prefix + level] for level in ("village", "commune", "district", "province") if data.get(prefix + level)}
             if path or (prefix == "c" and data.get("chomeno")):
-                village = await _village_of(db, data, prefix)
+                village = await _village_of(db, data, prefix, row.batch_id)
                 db.add(Address(customer_id=new.id, village_id=village, address_kind=kind, house_no=data.get("chomeno") if prefix == "c" else None, street_no=data.get("cstreetno") if prefix == "c" else None,
                                group_no=data.get("cgroupno") if prefix == "c" else None, source_path=path, state="CONFIRMED" if village else "UNVERIFIED"))
     else:
@@ -302,15 +347,16 @@ async def _load(db: AsyncSession, tenant_id: uuid.UUID, row: SourceRow, data: di
         company = Company(customer_id=customer, trading_name=(data.get("companyname") or "(no name)")[:300], state="LEGACY")
         db.add(company)
         await db.flush()
-        store = Store(company_id=company.id, store_no_en=(data.get("storenoen") or "")[:60] or None, store_no_kh=(data.get("storenokh") or "")[:60] or None,
+        store = Store(company_id=company.id, village_id=await _village_of_letter(db, row, data), store_no_en=(data.get("storenoen") or "")[:60] or None, store_no_kh=(data.get("storenokh") or "")[:60] or None,
                       local_numbers={tag: data[name][:60] for tag, name in (("en", "storenoen"), ("km", "storenokh")) if data.get(name)}, state="LEGACY")
         db.add(store)
         await db.flush()
-        new = Letter(customer_id=customer, store_id=store.id, operation_year_id=year, letter_no=data["letterno"][:60], date_en=(data.get("dateen") or "")[:100] or None, date_kh=(data.get("datekh") or "")[:200] or None,
-                     civil_date=_day(data.get("dateen")), source_status=(data.get("status") or "")[:20] or None, description_en=data.get("descriptionen"), description_kh=data.get("descriptionkh"), state="IMPORTED")
+        issued = _day(data.get("dateen"))
+        new = Letter(customer_id=customer, store_id=store.id, operation_year_id=year, letter_no=data["letterno"][:60], date_en=f"{issued.day} {issued:%B %Y}" if issued else (data.get("dateen") or "")[:100] or None, date_kh=(data.get("datekh") or "")[:200] or None,
+                     civil_date=issued, source_status=(data.get("status") or "")[:20] or None, description_en=data.get("descriptionen"), description_kh=data.get("descriptionkh"), state="IMPORTED")
         db.add(new)
         await db.flush()
-        sealed = {k: v for k, v in data.items() if k not in ("lid", "cid")}
+        sealed = {k: v for k, v in source.items() if k not in ("lid", "cid")}
         db.add(LetterSnapshot(letter_id=new.id, payload_json=sealed, digest=hashlib.sha256(json.dumps(sealed, sort_keys=True, ensure_ascii=False).encode()).hexdigest(), state="LEGACY"))
         await db.flush()
         return new.id
@@ -346,10 +392,20 @@ async def load_batch(db: AsyncSession, tenant_id: uuid.UUID, batch: Batch) -> di
                 held += 1
         if batch.row_counts.get(table) is not None and not await db.scalar(select(func.count(Reconciliation.id)).where(Reconciliation.batch_id == batch.id, Reconciliation.table_name == table)):
             db.add(Reconciliation(batch_id=batch.id, table_name=table, state="DRAFT"))
+    await _raise_series(db)
     await db.flush()
     for rec in (await db.execute(select(Reconciliation).where(Reconciliation.batch_id == batch.id, Reconciliation.state == "DRAFT"))).scalars():
         await count(db, rec, batch)
     return {"loaded": done, "held": held}
+
+
+async def _raise_series(db: AsyncSession) -> None:
+    """An open series goes on after the highest imported number, so that no number of the old register is given out twice."""
+    from app.resources.letters import _highest_used
+
+    for series in (await db.execute(select(NumberSeries).where(NumberSeries.state == "OPEN").with_for_update())).scalars().all():
+        year = await db.get(OperationYear, series.operation_year_id)
+        series.last_value = max(series.last_value, await _highest_used(SimpleNamespace(db=db), year, series.prefix))
 
 
 async def count(db: AsyncSession, rec: Reconciliation, batch: Batch) -> None:
