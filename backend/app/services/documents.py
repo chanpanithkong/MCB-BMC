@@ -40,8 +40,8 @@ def missing_glyphs(text: str) -> list[str]:
     return sorted({c for c in text if ord(c) not in _covered() and ord(c) not in ignored})
 
 
-def new_pdf(created: datetime, orientation: str = "P") -> FPDF:
-    pdf = FPDF(orientation=orientation, unit="mm", format="A4")
+def new_pdf(created: datetime, orientation: str = "P", paper: Any = "A4") -> FPDF:
+    pdf = FPDF(orientation=orientation, unit="mm", format=paper)
     for family, (regular, bold) in FONTS.items():
         pdf.add_font(family, "", ASSETS / regular)
         pdf.add_font(family, "B", ASSETS / bold)
@@ -51,38 +51,6 @@ def new_pdf(created: datetime, orientation: str = "P") -> FPDF:
     pdf.set_margin(15)
     pdf.set_auto_page_break(True, 18)
     return pdf
-
-
-# ─── Proof of a certificate template ───────────────────────────────────────
-def proof(title: str, fields: list[tuple[str, str, int]], created: datetime) -> tuple[bytes, list[str]]:
-    """The template at full size with its longest contents. `fields`: caption, text, lines there is room for."""
-    pdf = new_pdf(created)
-    pdf.set_auto_page_break(False)
-    pdf.add_page()
-    findings = []
-    for char in missing_glyphs(title + "".join(c + t for c, t, _ in fields)):
-        findings.append(f"No glyph for {char} (U+{ord(char):04X})")
-    pdf.set_draw_color(150, 150, 150)
-    pdf.rect(10, 10, 190, 277)
-    pdf.set_y(24)
-    pdf.set_font("main", "B", 18)
-    pdf.multi_cell(180, 10, title, align="C", new_x="LMARGIN", new_y="NEXT")
-    pdf.ln(8)
-    for caption, value, room in fields:
-        pdf.set_font("main", "", 9)
-        pdf.cell(180, 6, caption, new_x="LMARGIN", new_y="NEXT")
-        pdf.set_font("main", "", 13)
-        lines = pdf.multi_cell(180, 8, value, align="L", dry_run=True, output="LINES")
-        if len(lines) > room:
-            findings.append(f"{caption}: needs {len(lines)} lines, there is room for {room}")
-        widest = max((pdf.get_string_width(line) for line in lines), default=0)
-        if widest > 180:
-            findings.append(f"{caption}: wider than the print area")
-        pdf.multi_cell(180, 8, value, align="L", new_x="LMARGIN", new_y="NEXT")
-        pdf.ln(3)
-    if pdf.get_y() > 280:
-        findings.append("The page is too short for the longest contents")
-    return bytes(pdf.output()), findings
 
 
 # ─── Tables ────────────────────────────────────────────────────────────────

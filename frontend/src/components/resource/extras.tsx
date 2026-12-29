@@ -2,7 +2,7 @@
 
 import React, { useEffect, useState } from "react";
 import Link from "next/link";
-import { Calculator, CircleHelp, Download, FileText, ListChecks, Loader2, Plus, Upload } from "lucide-react";
+import { Calculator, CircleHelp, Download, FileText, GitCompare, ListChecks, Loader2, Plus, Upload } from "lucide-react";
 import { useAuth } from "@/components/auth-provider";
 import { AnyValue, Facts, nameOf, RowsTable, StateBadge } from "@/components/resource/facts";
 import { RefPicker } from "@/components/resource/ref-picker";
@@ -189,6 +189,37 @@ function WriterState() {
   return <Notice tone={state.can_issue ? "success" : "warning"} className="py-1.5 text-xs">{state.can_issue ? tr("This installation may issue letters.") : `${tr("This installation may not issue letters now.")} ${state.reason ? tr(state.reason) : ""}`}</Notice>;
 }
 
+function PaymentTotals() {
+  const { tr } = useAuth();
+  const show = async () => {
+    const done = await apiFetch<{ payments: number; totals: Record<string, string> }>("/receipts/totals");
+    return done.payments ? <Facts data={done.totals} raw /> : <Notice>{tr("No payment is recorded. Collection stays off until finance approves it.")}</Notice>;
+  };
+  return (
+    <Tool title="Recorded payments" button="Payment totals" submit="Show" icon={<Calculator className="size-4" />} onRun={show}>
+      <p className="text-sm text-muted-foreground khmer-safe">{tr("One total per currency. Different currencies are never added together.")}</p>
+    </Tool>
+  );
+}
+
+function OldReport() {
+  const { tr } = useAuth();
+  const show = async () => {
+    const { rows, ...sums } = await apiFetch<{ rows: Record<string, unknown>[] }>("/monthly-rows/legacy-comparison");
+    return (
+      <div className="space-y-3">
+        <Facts data={sums} />
+        {rows.length > 0 && <RowsTable rows={rows.slice(0, 200)} />}
+      </div>
+    );
+  };
+  return (
+    <Tool title="Compare with the report of the old database" button="Old report" submit="Show" icon={<GitCompare className="size-4" />} onRun={show}>
+      <p className="text-sm text-muted-foreground khmer-safe">{tr("The old report listed every letter with status 0 whose applicant has a complete address, and had no month. Use it only to check the migration; the monthly totals do not come from it.")}</p>
+    </Tool>
+  );
+}
+
 /** Buttons that only one list has. */
 export function ToolbarExtras({ path, onChanged }: { path: string; onChanged: () => void }) {
   const { can } = useAuth();
@@ -199,6 +230,8 @@ export function ToolbarExtras({ path, onChanged }: { path: string; onChanged: ()
   if (path === "template-reviews") return can("jurisdictions") ? <ReleaseCheck /> : null;
   if (path === "data-policies") return <IntakeFields />;
   if (path === "service-sites") return <WriterState />;
+  if (path === "receipts") return <PaymentTotals />;
+  if (path === "monthly-rows") return <OldReport />;
   return null;
 }
 
@@ -341,26 +374,57 @@ function Checklist({ row, onChanged }: { row: Row; onChanged: () => void }) {
   );
 }
 
-/** Opens the stored file through a link that works for two minutes. */
+/** Opens a stored file in a new tab through a link that works for two minutes. */
+async function openStored(link: string, file: string) {
+  const tab = window.open("", "_blank");       // before the request, otherwise the browser blocks it as a pop-up
+  try {
+    const { grant } = await apiFetch<{ grant: string }>(link, { method: "POST" });
+    const address = `${API_BASE}${file}?grant=${encodeURIComponent(grant)}`;
+    if (tab) {
+      tab.opener = null;
+      tab.location.href = address;
+    } else window.location.href = address;
+  } catch (e) {
+    tab?.close();
+    throw e;
+  }
+}
+
+const PAPERS: Record<string, { button: string; note: string; letter: string }> = {
+  certificates: { button: "Open the preview", note: "The preview is marked and not valid. The original comes from a print job.", letter: "view" },
+  "print-jobs": { button: "Open the original", note: "Print it at 100%. The original can be opened for 15 minutes, for example after a paper jam. Afterwards only marked copies are possible.", letter: "manage" },
+  reprints: { button: "Open the marked copy", note: "Print it at 100%.", letter: "manage" },
+  exports: { button: "Download the file", note: "The file can be fetched for 15 minutes after the export. The report itself stays.", letter: "create" },
+};
+
+function isOpen(path: string, row: Row): boolean {
+  if (path === "certificates") return row.state === "RENDERED";
+  if (path === "reprints") return row.state === "APPROVED";
+  if (path === "exports") return row.state === "READY" && Date.now() < Date.parse(String(row.valid_until));
+  return row.state === "RELEASED" || (row.state === "PRINTED" && Date.now() < Date.parse(String(row.printed_at)) + 15 * 60_000);
+}
+
+/** The PDF of a certificate, a print job or a copy, and the file of an export. */
+function Paper({ path, row, onChanged }: { path: string; row: Row; onChanged: () => void }) {
+  const { tr, can } = useAuth();
+  const [error, setError] = useState("");
+  const paper = PAPERS[path];
+  if (!isOpen(path, row) || !can(path, paper.letter)) return null;
+  const show = () => openStored(`/${path}/${row.id}/link`, "/documents/file").then(() => { setError(""); onChanged(); }, (e) => setError(e instanceof Error ? e.message : String(e)));
+  return (
+    <section className="space-y-2 border-t border-border pt-4">
+      {error && <Notice tone="danger">{error}</Notice>}
+      <Button onClick={show}>{path === "exports" ? <Download className="size-4" /> : <FileText className="size-4" />} {tr(paper.button)}</Button>
+      <p className="text-xs text-muted-foreground khmer-safe">{tr(paper.note)}</p>
+    </section>
+  );
+}
+
 function OpenFile({ row }: { row: Row }) {
   const { tr, can } = useAuth();
   const [error, setError] = useState("");
   if (!row.object_key || !(can("customers") || can("lic", "manage"))) return null;
-  const show = async () => {
-    setError("");
-    const tab = window.open("", "_blank");       // before the request, otherwise the browser blocks it as a pop-up
-    try {
-      const { grant } = await apiFetch<{ grant: string }>(`/evidence/${row.id}/link`, { method: "POST" });
-      const address = `${API_BASE}/evidence/file?grant=${encodeURIComponent(grant)}`;
-      if (tab) {
-        tab.opener = null;
-        tab.location.href = address;
-      } else window.location.href = address;
-    } catch (e) {
-      tab?.close();
-      setError(e instanceof Error ? e.message : String(e));
-    }
-  };
+  const show = () => openStored(`/evidence/${row.id}/link`, "/evidence/file").then(() => setError(""), (e) => setError(e instanceof Error ? e.message : String(e)));
   return (
     <section className="space-y-2 border-t border-border pt-4">
       {error && <Notice tone="danger">{error}</Notice>}
@@ -474,7 +538,15 @@ const NEXT: Record<string, { path: string; field: string; label: string }[]> = {
   applications: [
     { path: "renewals", field: "application_id", label: "Renewal" },
     { path: "case-policies", field: "application_id", label: "Case policy" },
+    { path: "receipts", field: "application_id", label: "Receipt" },
   ],
+  submissions: [{ path: "print-jobs", field: "submission_id", label: "Print the request form" }],
+  templates: [{ path: "template-reviews", field: "template_id", label: "Proof" }],
+  certificates: [{ path: "print-jobs", field: "certificate_id", label: "Print job" }],
+  receipts: [{ path: "print-jobs", field: "receipt_id", label: "Print job" }],
+  "print-jobs": [{ path: "reprints", field: "print_job_id", label: "Reprint" }],
+  periods: [{ path: "report-runs", field: "period_id", label: "Report" }],
+  "report-runs": [{ path: "exports", field: "report_run_id", label: "Export" }],
   assignments: [
     { path: "findings", field: "assignment_id", label: "Finding" },
     { path: "recommendations", field: "assignment_id", label: "Recommendation" },
@@ -483,15 +555,19 @@ const NEXT: Record<string, { path: string; field: string; label: string }[]> = {
   letters: [
     { path: "replacements", field: "letter_id", label: "Replacement" },
     { path: "voids", field: "letter_id", label: "Void" },
+    { path: "certificates", field: "letter_id", label: "Certificate" },
   ],
 };
 
 /** Whether the server would take such a record now, so that no button leads to a refusal that is known beforehand. */
 function fits(path: string, target: string, row: Row): boolean {
+  if (target === "receipts") return !!row.submitted_at;
   if (path === "applications") return target === "renewals" ? row.request_kind === "RENEWAL" && !row.extra?.renewal && ["DRAFT", "RETURNED"].includes(row.state ?? "") : !row.extra?.has_policy;
   if (path === "assignments") return row.state === "CLAIMED" && !!row.extra?.is_mine && !(target === "recommendations" && row.extra?.recommendation);
   if (path === "findings") return row.state === "RAISED" && !((row.extra?.corrections ?? []) as Row[]).some((c) => c.state === "DRAFT");
   if (path === "letters") return row.state === "ISSUED";
+  const needed: Record<string, string> = { submissions: "FROZEN", templates: "DRAFT", certificates: "RENDERED", receipts: "RECORDED", "print-jobs": "PRINTED", "report-runs": "FROZEN" };
+  if (path in needed) return row.state === needed[path];
   return true;
 }
 
@@ -524,6 +600,13 @@ export function RecordExtras({ path, row, onChanged }: { path: string; row: Row;
     );
   if (path === "renewals") return <RenewalParts row={row} onChanged={onChanged} />;
   if (path === "evidence") return <OpenFile row={row} />;
+  if (path in PAPERS)
+    return (
+      <>
+        <Paper path={path} row={row} onChanged={onChanged} />
+        {path in NEXT && <NextSteps path={path} row={row} />}
+      </>
+    );
   if (path in NEXT) return <NextSteps path={path} row={row} />;
   if (path === "template-reviews") return <ProofButton key={row.row_version} id={row.id} />;
   if (path === "policy-versions") return <PolicyChanges row={row} />;

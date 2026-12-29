@@ -26,6 +26,7 @@ from app.services.common import emit_event
 from app.services.storage_service import delete_object
 from app.services.engine import Action, Ctx, F, Resource, plain, register
 from app.services.policy import business_deadline
+from app.services.print_files import remove_documents
 
 logger = logging.getLogger("app.privacy")
 FIELD_NAME = r"^[a-z][a-z0-9_]{1,59}$"
@@ -342,6 +343,7 @@ async def erase(db: AsyncSession, ref: str) -> bool:
     if row is None:
         return False
     if model is LetterSnapshot:
+        await remove_documents(db, letters=[row.letter_id])
         found, row.payload_json, row.disposed = bool(row.payload_json), {}, True
         return found
     if model is NameForm:
@@ -356,6 +358,7 @@ async def erase(db: AsyncSession, ref: str) -> bool:
         if item.object_key and not await delete_object(item.object_key, item.storage):
             raise conflict("FILE_STORE_UNAVAILABLE", "The file store does not answer, so nothing was erased. Try again.", "កន្លែងរក្សាទុកឯកសារមិនឆ្លើយតប។ គ្មានអ្វីត្រូវបានលុបទេ។")
         item.object_key, item.file_name, item.reject_reason, item.state, found = "", None, None, "ERASED", True
+    found = bool(await remove_documents(db, cases=cases)) or found      # printed request forms and receipts
     for item in (await db.execute(select(Submission).where(Submission.application_id.in_(cases), Submission.state != "ERASED"))).scalars():
         item.payload, item.note, item.state, found = {}, None, "ERASED", True      # the digest stays as proof of what was there
     for item in (await db.execute(select(DuplicateCase).where(or_(DuplicateCase.customer_id == key, DuplicateCase.other_ref == key)))).scalars():

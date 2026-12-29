@@ -14,6 +14,7 @@ from app.models.migration import SourceRow
 from app.models.oversight import AccessReview, Disposal, Event, Hold, RetentionRule
 from app.services.common import event_digest
 from app.services.engine import Action, Ctx, F, Resource, register
+from app.services.print_files import remove_documents
 
 
 # ─── Events ────────────────────────────────────────────────────────────────
@@ -204,6 +205,7 @@ async def _confirm(ctx: Ctx, row: Disposal, p: dict) -> dict:
         row.state = "CANCELLED"
         return {"removed": False, "reason": "RETENTION_NOT_OVER"}
     if kind == "LETTER_SNAPSHOT":
+        await remove_documents(ctx.db, letters=[target.letter_id])      # the certificate shows the same contents
         target.payload_json, target.disposed = {}, True
     else:
         target.payload_encrypted = None

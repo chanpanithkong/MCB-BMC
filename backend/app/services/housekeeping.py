@@ -13,6 +13,7 @@ from app.models.privacy import PrivacyCase
 from app.resources.operations import check_data_regions
 from app.resources.oversight import check_chain, schedule_disposals
 from app.resources.privacy import reapply_erasures
+from app.resources.reporting import expire_exports
 from app.resources.review import queue_waiting
 from app.services import attachments
 from app.services.backups import check_backups
@@ -68,6 +69,7 @@ async def housekeeping(now: datetime | None = None) -> None:
                 await _remind(db, now)
                 await scan_waiting_files(db)
                 await queue_waiting(db)
+                await expire_exports(db, now)
                 if at == 0:
                     await check_backups(db, now)       # alerts about the installation go to its first authority
                 if _daily.get(tenant_id) != now.date():

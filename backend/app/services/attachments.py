@@ -99,13 +99,16 @@ def new_key(tenant_id: uuid.UUID, kind: str) -> str:
 
 
 # ─── Links that work for two minutes ───────────────────────────────────────
-def make_link(evidence_id: uuid.UUID, tenant_id: uuid.UUID, user_id: uuid.UUID) -> str:
-    return data_cipher().encrypt(json.dumps({"file": str(evidence_id), "tenant": str(tenant_id), "user": str(user_id)}).encode()).decode()
+def make_link(file_id: uuid.UUID, tenant_id: uuid.UUID, user_id: uuid.UUID, kind: str = "evidence") -> str:
+    """`kind` keeps a link to one sort of file from opening another one."""
+    return data_cipher().encrypt(json.dumps({"kind": kind, "file": str(file_id), "tenant": str(tenant_id), "user": str(user_id)}).encode()).decode()
 
 
-def read_link(grant: str) -> Optional[dict[str, Any]]:
+def read_link(grant: str, kinds: tuple[str, ...] = ("evidence",)) -> Optional[dict[str, Any]]:
     try:
         found = json.loads(data_cipher().decrypt(grant.encode(), ttl=LINK_SECONDS))
-        return {k: uuid.UUID(found[k]) for k in ("file", "tenant", "user")}
+        if found["kind"] not in kinds:
+            return None
+        return {"kind": found["kind"], **{k: uuid.UUID(found[k]) for k in ("file", "tenant", "user")}}
     except (InvalidToken, ValueError, KeyError, TypeError):
         return None

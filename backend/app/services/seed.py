@@ -14,6 +14,7 @@ from app.core.security import hash_password
 from app.models.auth import Grant, Role, RolePermission, SystemSetting, Tenant, User
 from app.models.base import utc_now
 from app.models.licensing import Template
+from app.services.layouts import FORMS
 from app.services.seed_users import SEED_USERS
 
 HOME_CODE, HOME_NAME = "ICT-BMC", "ICT BMC"
@@ -32,8 +33,9 @@ async def open_authority(db: AsyncSession, tenant: Tenant) -> dict[str, Role]:
         db.add_all(RolePermission(tenant_id=tenant.id, role_id=roles[code].id, module=m, letters=v) for m, v in rights.items() if m not in present)
     if not await db.scalar(select(func.count(SystemSetting.id)).where(SystemSetting.tenant_id == tenant.id)):
         db.add(SystemSetting(tenant_id=tenant.id, org_name_en=tenant.office_name[:150], org_name_km=tenant.office_name[:150]))
-    if not await db.scalar(select(func.count(Template.id)).where(Template.tenant_id == tenant.id)):
-        db.add_all(Template(tenant_id=tenant.id, form_kind=k, variant="A", locale=lang, revision_no=1, paper_format="A4", state="DRAFT") for k in ("LICENCE_LETTER", "RENEWAL_LETTER") for lang in ("km", "en"))
+    forms = set((await db.execute(select(Template.form_kind).where(Template.tenant_id == tenant.id))).scalars())
+    if set(FORMS) - forms:
+        db.add_all(Template(tenant_id=tenant.id, form_kind=k, variant="A", locale=lang, revision_no=1, paper_format="A4", state="DRAFT") for k in FORMS if k not in forms for lang in ("km", "en"))
     # __SEED_MASTER_DATA__  (master data every authority starts with)
     await db.flush()
     return roles

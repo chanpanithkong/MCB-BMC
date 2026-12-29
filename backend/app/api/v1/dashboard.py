@@ -16,7 +16,10 @@ from app.models.licensing import Application, Assignment, Customer, Decision, Du
 from app.models.migration import MigrationException, Reconciliation
 from app.models.operations import IncidentRecord, RecoveryRun
 from app.models.oversight import AccessReview, Disposal, Event, Hold
+from app.models.printing import Certificate, PrintJob, Reprint
 from app.models.privacy import Disclosure, ErasureJob, PrivacyCase
+from app.models.reporting import Period as ReportMonth
+from app.models.reporting import ReportRun
 from app.schemas.common import ok
 from app.services.engine import RESOURCES, visible
 from app.services.periods import Period, period_report
@@ -70,6 +73,12 @@ async def dashboard_summary(period: Period = "30d", me: CurrentUser = Depends(re
         ("lic", "Imported letters to verify", "/letters?state=IMPORTED", Letter, Letter.state == "IMPORTED"),
         ("ren", "Renewals to link", "/renewals?state=DRAFT", Renewal, Renewal.state == "DRAFT"),
         ("ren", "New licences that start", "/successions?state=DRAFT", Succession, (Succession.state == "DRAFT") & (Succession.effective_on <= me.today())),
+        ("doc", "Certificates to make", "/certificates?state=DRAFT", Certificate, Certificate.state == "DRAFT"),
+        ("doc", "Prints to release", "/print-jobs?state=DRAFT", PrintJob, PrintJob.state == "DRAFT"),
+        ("doc", "Originals to print", "/print-jobs?state=RELEASED", PrintJob, PrintJob.state == "RELEASED"),
+        ("doc", "Reprints to approve", "/reprints?state=DRAFT", Reprint, Reprint.state == "DRAFT"),
+        ("rpt", "Months to close", "/periods?state=DRAFT", ReportMonth, (ReportMonth.state == "DRAFT") & (ReportMonth.ends_on <= me.today())),
+        ("rpt", "Reports to freeze", "/report-runs?state=DRAFT", ReportRun, ReportRun.state == "DRAFT"),
         # __DASHBOARD_KPIS__
     ]
     kpis = []

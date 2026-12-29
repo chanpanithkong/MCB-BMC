@@ -11,7 +11,7 @@ from sqlalchemy import text
 
 import app.models  # noqa: F401  (registers every table on Base.metadata)
 import app.resources  # noqa: F401  (registers every resource)
-from app.api.v1 import auth, dashboard, extras, intake, messaging as messaging_router, notifications, settings as settings_router
+from app.api.v1 import auth, dashboard, extras, intake, messaging as messaging_router, notifications, papers, settings as settings_router
 # __MODULE_ROUTER_IMPORTS__  (most modules need none: a Resource in app/resources gives the endpoints)
 from app.core.config import get_settings
 from app.core.database import AsyncSessionLocal, Base, engine
@@ -131,6 +131,7 @@ api_routers = [
     auth.session_paths,
     extras.router,        # before the resources: /policy-versions/resolve is no id
     intake.router,
+    papers.router,
     dashboard.router,
     notifications.router,
     settings_router.router,

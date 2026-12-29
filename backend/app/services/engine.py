@@ -13,6 +13,7 @@ import re
 import uuid
 from dataclasses import dataclass, field
 from datetime import date, datetime, timedelta
+from decimal import Decimal
 from typing import Any, Awaitable, Callable, Optional
 
 from fastapi import APIRouter, Depends, Query, Request
@@ -185,6 +186,10 @@ def lookup_of(path: str) -> tuple[str, Any, Callable[[Any], str], list[str]]:
 def plain(value: Any) -> Any:
     if isinstance(value, datetime):
         return as_utc(value).isoformat()
+    if isinstance(value, Decimal):        # 10.12500000 -> 10.125, 10.1 -> 10.10, 40000.0000 -> 40000
+        whole, _, rest = f"{value:f}".partition(".")
+        rest = rest.rstrip("0")
+        return f"{whole}.{rest.ljust(2, '0')}" if rest else whole
     if isinstance(value, (uuid.UUID, date)):
         return str(value)
     return value

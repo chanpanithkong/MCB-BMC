@@ -5986,6 +5986,988 @@
    }
   ]
  },
+ "templates": {
+  "module": "doc",
+  "title": "Templates",
+  "purpose": "Select the old-licence request layout for renewal and the new-licence layout for a first request.",
+  "ui": "UI-DOC-01",
+  "states": [
+   "DRAFT",
+   "PUBLISHED",
+   "SUPERSEDED",
+   "RETIRED"
+  ],
+  "creatable": true,
+  "patch": true,
+  "editable": [
+   "DRAFT"
+  ],
+  "initial": "DRAFT",
+  "order": "-created_at",
+  "fields": [
+   {
+    "name": "form_kind",
+    "label": "Form",
+    "kind": "text",
+    "required": true,
+    "listed": true,
+    "write": true,
+    "edit": false,
+    "options": [
+     "LICENCE_LETTER",
+     "RENEWAL_LETTER",
+     "NEW_REQUEST",
+     "RENEWAL_REQUEST",
+     "ACKNOWLEDGEMENT",
+     "PAYMENT_RECEIPT"
+    ],
+    "max": 40
+   },
+   {
+    "name": "variant",
+    "label": "Variant",
+    "kind": "text",
+    "required": true,
+    "listed": true,
+    "write": true,
+    "edit": false,
+    "options": [
+     "A",
+     "B"
+    ],
+    "help": "A: whole page with heading. B: for paper with a printed letterhead.",
+    "default": "A",
+    "max": 20
+   },
+   {
+    "name": "locale",
+    "label": "Language",
+    "kind": "text",
+    "required": true,
+    "listed": true,
+    "write": true,
+    "edit": false,
+    "help": "A tag such as km or en",
+    "max": 20
+   },
+   {
+    "name": "paper_format",
+    "label": "Paper",
+    "kind": "text",
+    "required": true,
+    "listed": true,
+    "write": true,
+    "edit": true,
+    "options": [
+     "A4",
+     "LETTER"
+    ],
+    "default": "A4",
+    "max": 20
+   },
+   {
+    "name": "revision_no",
+    "label": "Revision",
+    "kind": "int",
+    "required": true,
+    "listed": true,
+    "write": false,
+    "edit": false
+   }
+  ],
+  "actions": [
+   {
+    "name": "publish",
+    "label": "Publish",
+    "letter": "M",
+    "states": [
+     "DRAFT"
+    ],
+    "help": "Needs a signed proof in every official language (Template reviews). Replaces the revision before.",
+    "params": []
+   },
+   {
+    "name": "retire",
+    "label": "Take out of use",
+    "letter": "M",
+    "states": [
+     "PUBLISHED"
+    ],
+    "help": "Nothing new is printed with it. Copies of papers that exist stay possible.",
+    "params": [
+     {
+      "name": "reason",
+      "label": "Reason",
+      "kind": "long",
+      "required": true,
+      "listed": true,
+      "write": true,
+      "edit": true
+     }
+    ]
+   }
+  ]
+ },
+ "certificates": {
+  "module": "doc",
+  "title": "Certificates",
+  "purpose": "Render only from a sealed letter and an approved template.",
+  "ui": "UI-DOC-02",
+  "states": [
+   "DRAFT",
+   "RENDERED",
+   "ERASED"
+  ],
+  "creatable": true,
+  "patch": false,
+  "editable": [
+   "DRAFT"
+  ],
+  "initial": "DRAFT",
+  "order": "-created_at",
+  "fields": [
+   {
+    "name": "letter_id",
+    "label": "Letter",
+    "kind": "text",
+    "required": true,
+    "listed": true,
+    "write": true,
+    "edit": true,
+    "ref": "letters",
+    "max": 200
+   },
+   {
+    "name": "template_id",
+    "label": "Template",
+    "kind": "text",
+    "required": true,
+    "listed": true,
+    "write": true,
+    "edit": true,
+    "ref": "templates",
+    "help": "LICENCE_LETTER for a new licence, RENEWAL_LETTER for a renewal",
+    "max": 200
+   },
+   {
+    "name": "digest",
+    "label": "Digest (SHA-256)",
+    "kind": "text",
+    "required": false,
+    "listed": true,
+    "write": false,
+    "edit": false,
+    "max": 200
+   },
+   {
+    "name": "snapshot_digest",
+    "label": "Digest of the sealed contents",
+    "kind": "text",
+    "required": false,
+    "listed": false,
+    "write": false,
+    "edit": false,
+    "max": 200
+   },
+   {
+    "name": "font_digest",
+    "label": "Font",
+    "kind": "text",
+    "required": false,
+    "listed": false,
+    "write": false,
+    "edit": false,
+    "max": 200
+   },
+   {
+    "name": "proof_id",
+    "label": "Signed proof",
+    "kind": "text",
+    "required": false,
+    "listed": false,
+    "write": false,
+    "edit": false,
+    "ref": "template-reviews",
+    "max": 200
+   }
+  ],
+  "actions": [
+   {
+    "name": "render",
+    "label": "Make the PDF",
+    "letter": "M",
+    "states": [
+     "DRAFT"
+    ],
+    "help": "Prints the sealed contents into the template. A second request gives the same file.",
+    "params": []
+   }
+  ]
+ },
+ "receipts": {
+  "module": "doc",
+  "title": "Receipts",
+  "purpose": "Distinguish acknowledgement of filing from proof of payment.",
+  "ui": "UI-DOC-03",
+  "states": [
+   "DRAFT",
+   "RECORDED"
+  ],
+  "creatable": true,
+  "patch": true,
+  "editable": [
+   "DRAFT"
+  ],
+  "initial": "DRAFT",
+  "order": "-created_at",
+  "fields": [
+   {
+    "name": "application_id",
+    "label": "Application",
+    "kind": "text",
+    "required": true,
+    "listed": true,
+    "write": true,
+    "edit": false,
+    "ref": "applications",
+    "max": 200
+   },
+   {
+    "name": "receipt_kind",
+    "label": "Kind",
+    "kind": "text",
+    "required": true,
+    "listed": true,
+    "write": true,
+    "edit": false,
+    "options": [
+     "ACKNOWLEDGEMENT",
+     "PAYMENT"
+    ],
+    "help": "An acknowledgement confirms the filing. A payment needs approved collection.",
+    "default": "ACKNOWLEDGEMENT",
+    "max": 30
+   },
+   {
+    "name": "receipt_no",
+    "label": "Receipt number",
+    "kind": "text",
+    "required": false,
+    "listed": true,
+    "write": false,
+    "edit": false,
+    "max": 200
+   },
+   {
+    "name": "original_amount",
+    "label": "Amount as entered",
+    "kind": "text",
+    "required": false,
+    "listed": false,
+    "write": true,
+    "edit": true,
+    "help": "Only for a payment, such as 10.1250",
+    "max": 30
+   },
+   {
+    "name": "currency",
+    "label": "Currency",
+    "kind": "text",
+    "required": false,
+    "listed": true,
+    "write": true,
+    "edit": true,
+    "help": "Only for a payment: USD or KHR",
+    "max": 3
+   },
+   {
+    "name": "amount",
+    "label": "Amount",
+    "kind": "text",
+    "required": false,
+    "listed": true,
+    "write": false,
+    "edit": false,
+    "max": 200
+   },
+   {
+    "name": "currency_rule_id",
+    "label": "Rounding rule",
+    "kind": "text",
+    "required": false,
+    "listed": false,
+    "write": false,
+    "edit": false,
+    "ref": "currency-rules",
+    "max": 200
+   }
+  ],
+  "actions": [
+   {
+    "name": "record",
+    "label": "Record",
+    "letter": "M",
+    "states": [
+     "DRAFT"
+    ],
+    "help": "Gives the receipt its number. Afterwards it cannot be changed.",
+    "params": []
+   }
+  ]
+ },
+ "print-jobs": {
+  "module": "doc",
+  "title": "Print jobs",
+  "purpose": "Restrict printing to approved versions and record copy count.",
+  "ui": "UI-DOC-04",
+  "states": [
+   "DRAFT",
+   "RELEASED",
+   "PRINTED",
+   "ERASED"
+  ],
+  "creatable": true,
+  "patch": true,
+  "editable": [
+   "DRAFT"
+  ],
+  "initial": "DRAFT",
+  "order": "-created_at",
+  "fields": [
+   {
+    "name": "certificate_id",
+    "label": "Certificate",
+    "kind": "text",
+    "required": false,
+    "listed": true,
+    "write": true,
+    "edit": false,
+    "ref": "certificates",
+    "help": "Choose one: a certificate, a submission or a receipt",
+    "max": 200
+   },
+   {
+    "name": "submission_id",
+    "label": "Submission",
+    "kind": "text",
+    "required": false,
+    "listed": true,
+    "write": true,
+    "edit": false,
+    "ref": "submissions",
+    "help": "Prints the request form for the signature of the applicant",
+    "max": 200
+   },
+   {
+    "name": "receipt_id",
+    "label": "Receipt",
+    "kind": "text",
+    "required": false,
+    "listed": true,
+    "write": true,
+    "edit": false,
+    "ref": "receipts",
+    "max": 200
+   },
+   {
+    "name": "template_id",
+    "label": "Template",
+    "kind": "text",
+    "required": false,
+    "listed": true,
+    "write": true,
+    "edit": false,
+    "ref": "templates",
+    "help": "Empty: the published template that belongs to the document",
+    "max": 200
+   },
+   {
+    "name": "copies",
+    "label": "Copies",
+    "kind": "int",
+    "required": true,
+    "listed": true,
+    "write": true,
+    "edit": true,
+    "help": "Originals that leave the printer together",
+    "default": 1,
+    "min": 1
+   },
+   {
+    "name": "printed_at",
+    "label": "Printed",
+    "kind": "time",
+    "required": false,
+    "listed": true,
+    "write": false,
+    "edit": false
+   },
+   {
+    "name": "digest",
+    "label": "Digest (SHA-256)",
+    "kind": "text",
+    "required": false,
+    "listed": false,
+    "write": false,
+    "edit": false,
+    "max": 200
+   }
+  ],
+  "actions": [
+   {
+    "name": "release",
+    "label": "Release for printing",
+    "letter": "M",
+    "states": [
+     "DRAFT"
+    ],
+    "help": "Then open the original and print it at 100%. Every later print is a marked copy.",
+    "params": []
+   }
+  ]
+ },
+ "reprints": {
+  "module": "doc",
+  "title": "Reprints",
+  "purpose": "Require a reason and mark duplicate copies visibly.",
+  "ui": "UI-DOC-05",
+  "states": [
+   "DRAFT",
+   "APPROVED",
+   "ERASED"
+  ],
+  "creatable": true,
+  "patch": true,
+  "editable": [
+   "DRAFT"
+  ],
+  "initial": "DRAFT",
+  "order": "-created_at",
+  "fields": [
+   {
+    "name": "print_job_id",
+    "label": "Print job",
+    "kind": "text",
+    "required": true,
+    "listed": true,
+    "write": true,
+    "edit": false,
+    "ref": "print-jobs",
+    "max": 200
+   },
+   {
+    "name": "reason",
+    "label": "Reason",
+    "kind": "long",
+    "required": true,
+    "listed": true,
+    "write": true,
+    "edit": true,
+    "help": "Why the first print is not enough, such as lost or damaged"
+   },
+   {
+    "name": "requested_by",
+    "label": "Requested by",
+    "kind": "text",
+    "required": true,
+    "listed": true,
+    "write": false,
+    "edit": false,
+    "max": 200
+   },
+   {
+    "name": "copies",
+    "label": "Copies",
+    "kind": "int",
+    "required": true,
+    "listed": true,
+    "write": true,
+    "edit": true,
+    "default": 1,
+    "min": 1
+   },
+   {
+    "name": "copy_no",
+    "label": "Copy number",
+    "kind": "int",
+    "required": false,
+    "listed": true,
+    "write": false,
+    "edit": false
+   },
+   {
+    "name": "printed_at",
+    "label": "Printed",
+    "kind": "time",
+    "required": false,
+    "listed": true,
+    "write": false,
+    "edit": false
+   },
+   {
+    "name": "digest",
+    "label": "Digest (SHA-256)",
+    "kind": "text",
+    "required": false,
+    "listed": false,
+    "write": false,
+    "edit": false,
+    "max": 200
+   }
+  ],
+  "actions": [
+   {
+    "name": "approve",
+    "label": "Approve",
+    "letter": "M",
+    "states": [
+     "DRAFT"
+    ],
+    "help": "Makes a copy of the stored original with COPY across the page.",
+    "params": []
+   }
+  ]
+ },
+ "periods": {
+  "module": "rpt",
+  "title": "Periods",
+  "purpose": "Use local month boundaries with an exclusive upper limit.",
+  "ui": "UI-RPT-01",
+  "states": [
+   "DRAFT",
+   "CLOSED"
+  ],
+  "creatable": true,
+  "patch": false,
+  "editable": [
+   "DRAFT"
+  ],
+  "initial": "DRAFT",
+  "order": "-starts_on",
+  "fields": [
+   {
+    "name": "starts_on",
+    "label": "From",
+    "kind": "day",
+    "required": true,
+    "listed": true,
+    "write": true,
+    "edit": true,
+    "help": "The first day of the month"
+   },
+   {
+    "name": "ends_on",
+    "label": "Until (not included)",
+    "kind": "day",
+    "required": true,
+    "listed": true,
+    "write": false,
+    "edit": false
+   }
+  ],
+  "actions": [
+   {
+    "name": "prepare",
+    "label": "Fill in now",
+    "letter": "M",
+    "states": [
+     "DRAFT"
+    ],
+    "help": "Makes the rows and district totals of the letters issued so far. The month stays open.",
+    "params": []
+   },
+   {
+    "name": "close",
+    "label": "Close the month",
+    "letter": "M",
+    "states": [
+     "DRAFT"
+    ],
+    "help": "After the last day. Counts all letters once more; then the numbers stay as they are.",
+    "params": []
+   }
+  ]
+ },
+ "district-totals": {
+  "module": "rpt",
+  "title": "District totals",
+  "purpose": "Group by the district captured at issue time.",
+  "ui": "UI-RPT-02",
+  "states": [
+   "DRAFT",
+   "CALCULATED"
+  ],
+  "creatable": true,
+  "patch": false,
+  "editable": [
+   "DRAFT"
+  ],
+  "initial": "DRAFT",
+  "order": "-created_at",
+  "fields": [
+   {
+    "name": "period_id",
+    "label": "Period",
+    "kind": "text",
+    "required": true,
+    "listed": true,
+    "write": true,
+    "edit": false,
+    "ref": "periods",
+    "max": 200
+   },
+   {
+    "name": "district_id",
+    "label": "District",
+    "kind": "text",
+    "required": false,
+    "listed": true,
+    "write": true,
+    "edit": false,
+    "ref": "districts",
+    "help": "As sealed in the letters. Empty: letters without a known district",
+    "max": 200
+   },
+   {
+    "name": "new_count",
+    "label": "New",
+    "kind": "int",
+    "required": true,
+    "listed": true,
+    "write": false,
+    "edit": false
+   },
+   {
+    "name": "renewal_count",
+    "label": "Renewals",
+    "kind": "int",
+    "required": true,
+    "listed": true,
+    "write": false,
+    "edit": false
+   },
+   {
+    "name": "territory_id",
+    "label": "Territory",
+    "kind": "text",
+    "required": false,
+    "listed": false,
+    "write": false,
+    "edit": false,
+    "ref": "territories",
+    "max": 200
+   }
+  ],
+  "actions": [
+   {
+    "name": "calculate",
+    "label": "Calculate",
+    "letter": "M",
+    "states": null,
+    "help": "Counts the new letters and renewals of the month in this district.",
+    "params": []
+   }
+  ]
+ },
+ "monthly-rows": {
+  "module": "rpt",
+  "title": "Monthly rows",
+  "purpose": "Assign stable descending sequence by source letter id for legacy comparisons.",
+  "ui": "UI-RPT-03",
+  "states": [
+   "DRAFT",
+   "RANKED"
+  ],
+  "creatable": true,
+  "patch": false,
+  "editable": [
+   "DRAFT"
+  ],
+  "initial": "DRAFT",
+  "order": "ordinal",
+  "fields": [
+   {
+    "name": "period_id",
+    "label": "Period",
+    "kind": "text",
+    "required": true,
+    "listed": true,
+    "write": true,
+    "edit": false,
+    "ref": "periods",
+    "max": 200
+   },
+   {
+    "name": "letter_id",
+    "label": "Letter",
+    "kind": "text",
+    "required": true,
+    "listed": true,
+    "write": true,
+    "edit": false,
+    "ref": "letters",
+    "max": 200
+   },
+   {
+    "name": "ordinal",
+    "label": "Number in the list",
+    "kind": "int",
+    "required": true,
+    "listed": true,
+    "write": false,
+    "edit": false
+   },
+   {
+    "name": "kind",
+    "label": "Kind",
+    "kind": "text",
+    "required": false,
+    "listed": true,
+    "write": false,
+    "edit": false,
+    "options": [
+     "NEW",
+     "RENEWAL",
+     "REPLACEMENT",
+     "IMPORTED"
+    ],
+    "max": 200
+   }
+  ],
+  "actions": [
+   {
+    "name": "rank",
+    "label": "Number the rows",
+    "letter": "M",
+    "states": null,
+    "help": "Numbers all letters of the month from the highest letter number down, as the old report did.",
+    "params": []
+   }
+  ]
+ },
+ "report-runs": {
+  "module": "rpt",
+  "title": "Report runs",
+  "purpose": "Record filters and cutoff before producing district summaries.",
+  "ui": "UI-RPT-04",
+  "states": [
+   "DRAFT",
+   "FROZEN"
+  ],
+  "creatable": true,
+  "patch": true,
+  "editable": [
+   "DRAFT"
+  ],
+  "initial": "DRAFT",
+  "order": "-as_of",
+  "fields": [
+   {
+    "name": "period_id",
+    "label": "Period",
+    "kind": "text",
+    "required": true,
+    "listed": true,
+    "write": true,
+    "edit": true,
+    "ref": "periods",
+    "max": 200
+   },
+   {
+    "name": "district_id",
+    "label": "District",
+    "kind": "text",
+    "required": false,
+    "listed": true,
+    "write": true,
+    "edit": true,
+    "ref": "districts",
+    "help": "Empty: all districts",
+    "max": 200
+   },
+   {
+    "name": "request_kind",
+    "label": "Request",
+    "kind": "text",
+    "required": false,
+    "listed": true,
+    "write": true,
+    "edit": true,
+    "options": [
+     "NEW",
+     "RENEWAL"
+    ],
+    "help": "Empty: new letters and renewals",
+    "max": 20
+   },
+   {
+    "name": "jurisdiction_id",
+    "label": "Jurisdiction",
+    "kind": "text",
+    "required": false,
+    "listed": false,
+    "write": true,
+    "edit": true,
+    "ref": "jurisdictions",
+    "help": "Notes the policy that was in force",
+    "max": 200
+   },
+   {
+    "name": "as_of",
+    "label": "As of",
+    "kind": "time",
+    "required": true,
+    "listed": true,
+    "write": false,
+    "edit": false
+   },
+   {
+    "name": "zone_id",
+    "label": "Time zone",
+    "kind": "text",
+    "required": true,
+    "listed": false,
+    "write": false,
+    "edit": false,
+    "max": 200
+   },
+   {
+    "name": "digest",
+    "label": "Digest (SHA-256)",
+    "kind": "text",
+    "required": false,
+    "listed": false,
+    "write": false,
+    "edit": false,
+    "max": 200
+   }
+  ],
+  "actions": [
+   {
+    "name": "freeze",
+    "label": "Freeze",
+    "letter": "M",
+    "states": [
+     "DRAFT"
+    ],
+    "help": "Counts now and keeps the result. Letters that are issued later do not change this report.",
+    "params": []
+   }
+  ]
+ },
+ "exports": {
+  "module": "rpt",
+  "title": "Exports",
+  "purpose": "Expire the download grant independently of the report.",
+  "ui": "UI-RPT-05",
+  "states": [
+   "READY",
+   "EXPIRED"
+  ],
+  "creatable": true,
+  "patch": false,
+  "editable": [
+   "DRAFT"
+  ],
+  "initial": "READY",
+  "order": "-created_at",
+  "fields": [
+   {
+    "name": "report_run_id",
+    "label": "Report",
+    "kind": "text",
+    "required": true,
+    "listed": true,
+    "write": true,
+    "edit": true,
+    "ref": "report-runs",
+    "max": 200
+   },
+   {
+    "name": "content",
+    "label": "Contents",
+    "kind": "text",
+    "required": true,
+    "listed": true,
+    "write": true,
+    "edit": true,
+    "options": [
+     "DISTRICT_TOTALS",
+     "LETTER_REGISTER",
+     "VOIDS"
+    ],
+    "default": "DISTRICT_TOTALS",
+    "max": 30
+   },
+   {
+    "name": "file_format",
+    "label": "File",
+    "kind": "text",
+    "required": true,
+    "listed": true,
+    "write": true,
+    "edit": true,
+    "options": [
+     "xlsx",
+     "pdf",
+     "csv"
+    ],
+    "default": "xlsx",
+    "max": 10
+   },
+   {
+    "name": "purpose",
+    "label": "Purpose",
+    "kind": "text",
+    "required": true,
+    "listed": true,
+    "write": true,
+    "edit": true,
+    "help": "Who gets the file, and what for",
+    "max": 300
+   },
+   {
+    "name": "valid_until",
+    "label": "Works until",
+    "kind": "time",
+    "required": true,
+    "listed": true,
+    "write": false,
+    "edit": false
+   },
+   {
+    "name": "removed_at",
+    "label": "Removed",
+    "kind": "time",
+    "required": false,
+    "listed": false,
+    "write": false,
+    "edit": false
+   },
+   {
+    "name": "digest",
+    "label": "Digest (SHA-256)",
+    "kind": "text",
+    "required": false,
+    "listed": false,
+    "write": false,
+    "edit": false,
+    "max": 200
+   }
+  ],
+  "actions": [
+   {
+    "name": "expire",
+    "label": "End now",
+    "letter": "M",
+    "states": [
+     "READY"
+    ],
+    "help": "Deletes the file before its 15 minutes are over. The report stays.",
+    "params": []
+   }
+  ]
+ },
  "identity-providers": {
   "module": "ops",
   "title": "Identity providers",

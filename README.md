@@ -1,8 +1,8 @@
 # Money Changer Business Licensing System (MBL)
 
-Implementation of **MBL SRS**, phases 1 to 3: staff access, administrative geography, Access migration, oversight and retention,
+Implementation of **MBL SRS**, all four phases: staff access, administrative geography, Access migration, oversight and retention,
 jurisdiction policies, languages and formats, privacy, enterprise operations, applicant register, business premises,
-application intake, case review, licence letters and annual renewal. **Letters cannot be printed yet**: documents and monthly reports are phase 4. Built from the SRS with the `srs-app-builder` skill; see
+application intake, case review, licence letters, annual renewal, document production and monthly reporting. Built from the SRS with the `srs-app-builder` skill; see
 `docs/TRACEABILITY.md` for the requirement → code → test map and `docs/BUILD_PLAN.md` for delivery phases.
 
 ## Architecture
@@ -45,6 +45,20 @@ again when the address of the computer changes. The second one sets the password
 3. A reviewer **claims** the case in Assignments, raises findings or not, writes a recommendation and **forwards** it.
 4. An approver who took no part before **decides** it in Decisions, then **issues** the letter in Letters.
 5. Renewal: make the Renewal record with the old letter number and **Find the old letter**, check owner, year and changes in its panel, then submit the application.
+
+### Before the first print
+1. The language lead makes a proof of each template in every official language (Template reviews, **Make the proof**) with the longest name and address that occur.
+2. The registrar reads the proof on paper, **signs** it, and **publishes** the template in Templates. Letters, renewal letters, request forms and acknowledgements have their own templates.
+
+### From the letter to paper
+1. Certificate: choose the letter, **Make the PDF** and check the marked preview.
+2. Print job: **Release for printing**, open the original and print it at 100%. It opens for 15 minutes.
+3. Lost or damaged: a Reprint with a reason gives a copy marked COPY.
+4. Payment receipts stay off until finance approves them. Then set `COLLECTIONS_ENABLED=true` in `.env` and run `docker compose up -d`.
+
+### Closing a month
+1. Periods: make the month, **Fill in now** to look at it, and **Close the month** after its last day.
+2. Report runs: **Freeze** a report, then make an Export (PDF, Excel or CSV). The file can be fetched for 15 minutes.
 
 ### Update from an earlier phase
 Make a backup, copy the new files over the old ones and run `ops\setup.ps1` again. It adds the new tables and columns; records stay.

@@ -6,7 +6,7 @@ import pytest
 from sqlalchemy import select
 
 from app.models.licensing import Template
-from app.services.documents import proof
+from app.services import layouts
 from app.services.policy import month_bounds
 from tests.conftest import unique
 from tests.test_policies import new_office
@@ -106,7 +106,12 @@ async def test_ac139_ac140_release_waits_for_every_proof(people, own_db):
 async def test_a_missing_letter_or_an_overflow_rejects_the_proof(people):
     from datetime import datetime, timezone
 
-    _, findings = proof("Test", [("Name", "名前", 1)], datetime(2027, 1, 1, tzinfo=timezone.utc))
-    assert findings
-    _, findings = proof("Test", [("Name", "Very long name " * 60, 1)], datetime(2027, 1, 1, tzinfo=timezone.utc))
-    assert findings
+    def page(kind, name, lang="km", **words):
+        return layouts.draw(kind, "A", layouts.Words(lang, words), layouts.sample(kind, name, "Stall 007, Phnom Penh"), office="ICT BMC", heading=True, paper="A4", reference="test", created=datetime(2027, 1, 1, tzinfo=timezone.utc))[1]
+
+    assert any("No glyph" in f for f in page("LICENCE_LETTER", "名前"))
+    assert any("there is room for" in f for f in page("LICENCE_LETTER", "Very long name " * 60))
+    assert any("No text for" in f for f in page("LICENCE_LETTER", "Keo Vichea", "fr"))
+    for kind in layouts.FORMS:
+        for lang in ("km", "en"):
+            assert page(kind, "Keo Vichea", lang) == []

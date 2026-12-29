@@ -1,4 +1,4 @@
-"""Registers and reports of phases 1 to 3 (SRS Section 17): RPT-01 to 08, 14, 15, 16, 17, 18, 19. Every one keeps to the rights of the reader."""
+"""Registers and reports of the SRS (Section 17): RPT-01 to 19. Every one keeps to the rights of the reader."""
 from dataclasses import dataclass
 from datetime import date, timedelta
 from typing import Any, Awaitable, Callable
@@ -8,17 +8,18 @@ from sqlalchemy import select
 from app.core.deps import CurrentUser
 from app.models.auth import Tenant, User
 from app.models.base import as_utc, utc_now
-from app.models.geography import Province
+from app.models.geography import District, Province
 from app.models.jurisdiction import Jurisdiction, LicenceClass, PolicyVersion
 from app.models.languages import LocalePack, TemplateReview
-from app.models.licensing import Assignment, Company, Customer, NumberSeries, OperationYear, Renewal, Template
+from app.models.licensing import Assignment, Company, Customer, Letter, NumberSeries, OperationYear, Renewal, Template
 from app.models.migration import Batch
 from app.models.operations import RecoveryRun, ServiceSite
 from app.models.oversight import Event
 from app.models.privacy import Disclosure, PrivacyCase
+from app.models.reporting import DistrictTotal, MonthlyRow, Period, ReportRun
 from app.services.documents import font_digest
 from app.resources.applicants import name_of as applicant_name
-from app.services.engine import knows_applicants
+from app.services.engine import RESOURCES, knows_applicants, visible
 from app.services.policy import day_start
 
 Rows = list[list[Any]]
@@ -134,6 +135,35 @@ async def _renewals(db, me, start, end) -> Rows:
     return [[str(r.id), me.tenant.office_code, r.old_letter_no, f"#{str(r.application_id)[:8]}", r.state] for r in (await db.execute(_span(select(Renewal).order_by(Renewal.created_at), Renewal.created_at, start, end, me))).scalars()]
 
 
+async def _templates(db, me, start, end) -> Rows:
+    return [[str(t.id), me.tenant.office_code, t.form_kind, t.variant, t.locale, t.revision_no, t.state] for t in (await db.execute(_span(select(Template).order_by(Template.form_kind, Template.variant, Template.locale, Template.revision_no), Template.created_at, start, end, me))).scalars()]
+
+
+def _months(stmt, start: date, end: date):
+    """Months that begin in the chosen time, whenever they were written."""
+    return stmt.where(Period.starts_on >= start.replace(day=1), Period.starts_on <= end)
+
+
+async def _periods(db, me, start, end) -> Rows:
+    return [[str(p.id), me.tenant.office_code, str(p.starts_on), str(p.ends_on), p.state] for p in (await db.execute(_months(select(Period).order_by(Period.starts_on), start, end))).scalars()]
+
+
+async def _totals(db, me, start, end) -> Rows:
+    stmt = visible(RESOURCES["district-totals"], me).add_columns(Period.starts_on, District.district_code, District.name_kh, District.name_en).join(Period, Period.id == DistrictTotal.period_id).outerjoin(District, District.id == DistrictTotal.district_id).order_by(Period.starts_on, District.district_code)
+    rows: Rows = [[f"{first:%Y-%m}", code or "", km or "", en or "", t.new_count, t.renewal_count, t.new_count + t.renewal_count] for t, first, code, km, en in (await db.execute(_months(stmt, start, end))).all()]
+    return [*rows, ["", "", "សរុប", "Total", *(sum(r[n] for r in rows) for n in (4, 5, 6))]] if rows else []
+
+
+async def _monthly(db, me, start, end) -> Rows:
+    stmt = visible(RESOURCES["monthly-rows"], me).add_columns(Period.starts_on, Letter.letter_no, Letter.civil_date).join(Period, Period.id == MonthlyRow.period_id).join(Letter, Letter.id == MonthlyRow.letter_id).order_by(Period.starts_on, MonthlyRow.ordinal)
+    return [[f"{first:%Y-%m}", r.ordinal, number, str(day), r.kind or ""] for r, first, number, day in (await db.execute(_months(stmt, start, end))).all()]
+
+
+async def _frozen(db, me, start, end) -> Rows:
+    rows = (await db.execute(_span(visible(RESOURCES["report-runs"], me).where(ReportRun.state == "FROZEN").order_by(ReportRun.as_of), ReportRun.as_of, start, end, me))).scalars()
+    return [[str(r.id), me.tenant.office_code, r.filter_json.get("month", ""), r.filter_json.get("district") or "", r.filter_json.get("request_kind") or "", _time(r.as_of, me), r.zone_id, (r.result or {}).get("totals", {}).get("total", ""), (r.digest or "")[:16]] for r in rows]
+
+
 REPORTS = {r.code: r for r in [
     Report("RPT-01", "Staff access register", "iam", ["Reference", "Office code", "Office name"], _access),
     Report("RPT-02", "Administrative geography register", "geo", ["Reference", "Authority", "Branch code", "Name (Khmer)", "Name (English)"], _geography),
@@ -143,6 +173,11 @@ REPORTS = {r.code: r for r in [
     Report("RPT-06", "Case review register", "rev", ["Reference", "Authority", "Revision", "Reviewer", "Due on", "State"], _assignments),
     Report("RPT-07", "Licence number register", "lic", ["Reference", "Authority", "Licence year", "Prefix", "Last number", "State"], _series),
     Report("RPT-08", "Annual renewal register", "ren", ["Reference", "Authority", "Old letter", "Application", "State"], _renewals),
+    Report("RPT-09", "Document production register", "doc", ["Reference", "Authority", "Form type", "Variant", "Language", "Revision", "State"], _templates),
+    Report("RPT-10", "Period reconciliation", "rpt", ["Reference", "Authority", "From", "Until (not included)", "State"], _periods, "Months that begin in the chosen time"),
+    Report("RPT-11", "District issue totals", "rpt", ["Month", "District code", "Name (Khmer)", "Name (English)", "New", "Renewals", "Total"], _totals, "By the district that was sealed in the letters"),
+    Report("RPT-12", "Monthly letter register", "rpt", ["Month", "No.", "Letter no.", "Issued on", "Kind"], _monthly, "Months that were filled in or closed"),
+    Report("RPT-13", "Frozen report history", "rpt", ["Reference", "Authority", "Month", "District code", "Request", "As of", "Time zone", "Total", "Digest (SHA-256)"], _frozen, "By the moment of the freeze"),
     Report("RPT-14", "Access migration register", "mig", ["Reference", "Authority", "Digest (SHA-256)", "Copied from Access"], _migration),
     Report("RPT-15", "Oversight and retention register", "aud", ["Reference", "Authority", "Actor", "Event", "Record", "Time"], _oversight, "The newest 20,000 events"),
     Report("RPT-16", "Policy coverage", "jur", ["Office", "Class", "Version", "In force from", "Until (not included)", "Approver", "Gap"], _coverage, "As of the last day of the period"),

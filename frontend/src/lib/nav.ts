@@ -6,6 +6,7 @@ import {
   Fingerprint, GitCompare, Globe, HeartPulse, History, Hourglass, Home, KeyRound, Languages, LayoutDashboard, Link2, ListTree, Map, MapPin, MonitorSmartphone, Rows3, Scale, ScrollText,
   Briefcase, CalendarRange, ClipboardList, Contact, CopyCheck, FilePlus2, IdCard, ListChecks, MapPinned, Paperclip, Signpost, SpellCheck, Stamp, Store as StoreIcon, Truck,
   ArrowRightCircle, Ban, CalendarCheck, ClipboardPen, Diff, FileBadge, Gavel, ListOrdered, Mail, MessageSquareQuote, PencilLine, RefreshCw, Replace, SearchX, UserCheck,
+  Award, CalendarFold, Copy, FileDown, LayoutTemplate, Printer, Receipt, Sigma, Snowflake, TableProperties,
   Send, Server, Settings, ShieldAlert, ShieldCheck, Siren, Trash2, UserCog, Users,
 } from "lucide-react";
 
@@ -109,7 +110,29 @@ export const NAV_GROUPS: NavGroup[] = [
       { href: "/successions", label: "Successions", icon: ArrowRightCircle, module: "ren" },
     ],
   },
-  // __MODULE_NAV_GROUPS__  (phase 4: documents, monthly reports)
+  {
+    key: "doc",
+    label: "Document production",
+    items: [
+      { href: "/templates", label: "Templates", icon: LayoutTemplate, module: "doc" },
+      { href: "/certificates", label: "Certificates", icon: Award, module: "doc" },
+      { href: "/receipts", label: "Receipts", icon: Receipt, module: "doc" },
+      { href: "/print-jobs", label: "Print jobs", icon: Printer, module: "doc" },
+      { href: "/reprints", label: "Reprints", icon: Copy, module: "doc" },
+    ],
+  },
+  {
+    key: "rpt",
+    label: "Monthly reporting",
+    items: [
+      { href: "/periods", label: "Periods", icon: CalendarFold, module: "rpt" },
+      { href: "/district-totals", label: "District totals", icon: Sigma, module: "rpt" },
+      { href: "/monthly-rows", label: "Monthly rows", icon: TableProperties, module: "rpt" },
+      { href: "/report-runs", label: "Report runs", icon: Snowflake, module: "rpt" },
+      { href: "/exports", label: "Exports", icon: FileDown, module: "rpt" },
+    ],
+  },
+  // __MODULE_NAV_GROUPS__
   {
     key: "jur",
     label: "Jurisdiction policies",
@@ -204,6 +227,8 @@ export const QUICK_ACTIONS: { path: string; label: string }[] = [
   { path: "customers", label: "New applicant" },
   { path: "applications", label: "New application" },
   { path: "stores", label: "New store" },
+  { path: "certificates", label: "New certificate" },
+  { path: "periods", label: "New period" },
   { path: "users", label: "New user" },
   { path: "provinces", label: "New province" },
   { path: "policy-versions", label: "New policy version" },

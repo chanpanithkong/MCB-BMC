@@ -85,26 +85,26 @@ Update this file as each requirement is implemented. `O` (optional) requirements
 | FR-078 | M | M08 | Inspect renewal diffs | API-REN-016, API-REN-018 | UI-REN-04 | AC-078 AT-078 | done | test_foundation.py (every list) |
 | FR-079 | M | M08 | Complete successions | API-REN-025 | UI-REN-05 | AC-079 AT-079 ; TS-040 | done | test_renewals.py ac079 |
 | FR-080 | M | M08 | Inspect successions | API-REN-021, API-REN-023 | UI-REN-05 | AC-080 AT-080 | done | test_foundation.py (every list) |
-| FR-081 | M | M09 | Publish templates | API-DOC-005 | UI-DOC-01 | AC-081 AT-081 ; TS-041 | todo | |
-| FR-082 | M | M09 | Inspect templates | API-DOC-001, API-DOC-003 | UI-DOC-01 | AC-082 AT-082 | todo | |
-| FR-083 | M | M09 | Render certificates | API-DOC-010 | UI-DOC-02 | AC-083 AT-083 ; TS-042 | todo | |
-| FR-084 | M | M09 | Inspect certificates | API-DOC-006, API-DOC-008 | UI-DOC-02 | AC-084 AT-084 | todo | |
-| FR-085 | M | M09 | Record receipts | API-DOC-015 | UI-DOC-03 | AC-085 AT-085 ; TS-043 | todo | |
-| FR-086 | M | M09 | Inspect receipts | API-DOC-011, API-DOC-013 | UI-DOC-03 | AC-086 AT-086 | todo | |
-| FR-087 | M | M09 | Release print jobs | API-DOC-020 | UI-DOC-04 | AC-087 AT-087 ; TS-044 | todo | |
-| FR-088 | M | M09 | Inspect print jobs | API-DOC-016, API-DOC-018 | UI-DOC-04 | AC-088 AT-088 | todo | |
-| FR-089 | M | M09 | Approve reprints | API-DOC-025 | UI-DOC-05 | AC-089 AT-089 ; TS-045 | todo | |
-| FR-090 | M | M09 | Inspect reprints | API-DOC-021, API-DOC-023 | UI-DOC-05 | AC-090 AT-090 | todo | |
-| FR-091 | M | M10 | Close periods | API-RPT-005 | UI-RPT-01 | AC-091 AT-091 ; TS-046 | todo | |
-| FR-092 | M | M10 | Inspect periods | API-RPT-001, API-RPT-003 | UI-RPT-01 | AC-092 AT-092 | todo | |
-| FR-093 | M | M10 | Calculate district totals | API-RPT-010 | UI-RPT-02 | AC-093 AT-093 ; TS-047 | todo | |
-| FR-094 | M | M10 | Inspect district totals | API-RPT-006, API-RPT-008 | UI-RPT-02 | AC-094 AT-094 | todo | |
-| FR-095 | M | M10 | Rank monthly rows | API-RPT-015 | UI-RPT-03 | AC-095 AT-095 ; TS-048 | todo | |
-| FR-096 | M | M10 | Inspect monthly rows | API-RPT-011, API-RPT-013 | UI-RPT-03 | AC-096 AT-096 | todo | |
-| FR-097 | M | M10 | Freeze report runs | API-RPT-020 | UI-RPT-04 | AC-097 AT-097 ; TS-049 | todo | |
-| FR-098 | M | M10 | Inspect report runs | API-RPT-016, API-RPT-018 | UI-RPT-04 | AC-098 AT-098 | todo | |
-| FR-099 | M | M10 | Expire exports | API-RPT-025 | UI-RPT-05 | AC-099 AT-099 ; TS-050 | todo | |
-| FR-100 | M | M10 | Inspect exports | API-RPT-021, API-RPT-023 | UI-RPT-05 | AC-100 AT-100 | todo | |
+| FR-081 | M | M09 | Publish templates | API-DOC-005 | UI-DOC-01 | AC-081 AT-081 ; TS-041 | done | test_documents.py ac081 |
+| FR-082 | M | M09 | Inspect templates | API-DOC-001, API-DOC-003 | UI-DOC-01 | AC-082 AT-082 | done | test_foundation.py (every list) |
+| FR-083 | M | M09 | Render certificates | API-DOC-010 | UI-DOC-02 | AC-083 AT-083 ; TS-042 | done | test_documents.py ac083 |
+| FR-084 | M | M09 | Inspect certificates | API-DOC-006, API-DOC-008 | UI-DOC-02 | AC-084 AT-084 | done | test_foundation.py (every list) |
+| FR-085 | M | M09 | Record receipts | API-DOC-015 | UI-DOC-03 | AC-085 AT-085 ; TS-043 | done | test_documents.py ac085; collecting payments stays off until finance approves it |
+| FR-086 | M | M09 | Inspect receipts | API-DOC-011, API-DOC-013 | UI-DOC-03 | AC-086 AT-086 | done | test_foundation.py (every list) |
+| FR-087 | M | M09 | Release print jobs | API-DOC-020 | UI-DOC-04 | AC-087 AT-087 ; TS-044 | done | test_documents.py ac087 |
+| FR-088 | M | M09 | Inspect print jobs | API-DOC-016, API-DOC-018 | UI-DOC-04 | AC-088 AT-088 | done | test_foundation.py (every list) |
+| FR-089 | M | M09 | Approve reprints | API-DOC-025 | UI-DOC-05 | AC-089 AT-089 ; TS-045 | done | test_documents.py ac089 |
+| FR-090 | M | M09 | Inspect reprints | API-DOC-021, API-DOC-023 | UI-DOC-05 | AC-090 AT-090 | done | test_foundation.py (every list) |
+| FR-091 | M | M10 | Close periods | API-RPT-005 | UI-RPT-01 | AC-091 AT-091 ; TS-046 | done | test_reporting.py ac091, nfr52 |
+| FR-092 | M | M10 | Inspect periods | API-RPT-001, API-RPT-003 | UI-RPT-01 | AC-092 AT-092 | done | test_foundation.py (every list) |
+| FR-093 | M | M10 | Calculate district totals | API-RPT-010 | UI-RPT-02 | AC-093 AT-093 ; TS-047 | done | test_reporting.py ac093 |
+| FR-094 | M | M10 | Inspect district totals | API-RPT-006, API-RPT-008 | UI-RPT-02 | AC-094 AT-094 | done | test_foundation.py (every list) |
+| FR-095 | M | M10 | Rank monthly rows | API-RPT-015 | UI-RPT-03 | AC-095 AT-095 ; TS-048 | done | test_reporting.py ac095 |
+| FR-096 | M | M10 | Inspect monthly rows | API-RPT-011, API-RPT-013 | UI-RPT-03 | AC-096 AT-096 | done | test_foundation.py (every list) |
+| FR-097 | M | M10 | Freeze report runs | API-RPT-020 | UI-RPT-04 | AC-097 AT-097 ; TS-049 | done | test_reporting.py ac097 |
+| FR-098 | M | M10 | Inspect report runs | API-RPT-016, API-RPT-018 | UI-RPT-04 | AC-098 AT-098 | done | test_foundation.py (every list) |
+| FR-099 | M | M10 | Expire exports | API-RPT-025 | UI-RPT-05 | AC-099 AT-099 ; TS-050 | done | test_reporting.py ac099, sec38 |
+| FR-100 | M | M10 | Inspect exports | API-RPT-021, API-RPT-023 | UI-RPT-05 | AC-100 AT-100 | done | test_foundation.py (every list) |
 | FR-101 | M | M11 | Stage batches | API-MIG-005 | UI-MIG-01 | AC-101 AT-101 ; TS-051 | done | test_migration.py; Batches are made by upload only: POST /batches answers 422 UPLOAD_NEEDED |
 | FR-102 | M | M11 | Inspect batches | API-MIG-001, API-MIG-003 | UI-MIG-01 | AC-102 AT-102 | done | test_foundation.py (every list) |
 | FR-103 | M | M11 | Classify source rows | API-MIG-009 | UI-MIG-02 | AC-103 AT-103 ; TS-052 | done | test_migration.py; Source rows come from a batch; they cannot be created or changed by hand |
@@ -142,7 +142,7 @@ Update this file as each requirement is implemented. `O` (optional) requirements
 | FR-135 | M | M14 | Format profiles | API-LOC-015, API-LOC-013 | UI-LOC-03 | AC-135 AT-135 ; TS-068 | done | test_languages.py |
 | FR-136 | M | M14 | Format profiles · Policy check | API-LOC-015, API-LOC-013 | UI-LOC-03 | AC-136 AT-136 ; TS-068 | done | test_languages.py |
 | FR-137 | M | M14 | Currency rules | API-LOC-020, API-LOC-018 | UI-LOC-04 | AC-137 AT-137 ; TS-069 | done | test_languages.py |
-| FR-138 | M | M14 | Currency rules · Validation | API-LOC-020, API-LOC-018 | UI-LOC-04 | AC-138 AT-138 ; TS-069 | done | test_languages.py; Totals per currency are done; stored payment receipts come with phase 4 |
+| FR-138 | M | M14 | Currency rules · Validation | API-LOC-020, API-LOC-018 | UI-LOC-04 | AC-138 AT-138 ; TS-069 | done | test_languages.py; test_documents.py ac138 (stored receipts) |
 | FR-139 | M | M14 | Template reviews | API-LOC-025, API-LOC-023 | UI-LOC-05 | AC-139 AT-139 ; TS-070 | done | test_languages.py |
 | FR-140 | M | M14 | Template reviews · Audit | API-LOC-025, API-LOC-023 | UI-LOC-05 | AC-140 AT-140 ; TS-070 | done | test_languages.py |
 | FR-141 | M | M15 | Data policies | API-GOV-005, API-GOV-003 | UI-GOV-01 | AC-141 AT-141 ; TS-071 | done | test_privacy.py |
@@ -162,7 +162,7 @@ Update this file as each requirement is implemented. `O` (optional) requirements
 | FR-155 | M | M16 | Service sites | API-OPS-014, API-OPS-012 | UI-OPS-03 | AC-155 AT-155 ; TS-078 | done | test_operations.py; Extra steps: report health, request promotion |
 | FR-156 | M | M16 | Service sites · Policy check | API-OPS-014, API-OPS-012 | UI-OPS-03 | AC-156 AT-156 ; TS-078 | done | test_operations.py |
 | FR-157 | M | M16 | Recovery runs | API-OPS-018, API-OPS-017 | UI-OPS-04 | AC-157 AT-157 ; TS-079 | done | test_operations.py |
-| FR-158 | M | M16 | Recovery runs · Validation | API-OPS-018, API-OPS-017 | UI-OPS-04 | AC-158 AT-158 ; TS-079 | deferred | DEFERRED to phase 4: print jobs (M09) do not exist yet, so there is nothing to replay |
+| FR-158 | M | M16 | Recovery runs · Validation | API-OPS-018, API-OPS-017 | UI-OPS-04 | AC-158 AT-158 ; TS-079 | done | test_documents.py ac158 |
 | FR-159 | M | M16 | Incident records | API-OPS-023, API-OPS-021 | UI-OPS-05 | AC-159 AT-159 ; TS-080 | done | test_operations.py; Extra steps: add note, close |
 | FR-160 | M | M16 | Incident records · Audit | API-OPS-023, API-OPS-021 | UI-OPS-05 | AC-160 AT-160 ; TS-080 | done | test_operations.py |
 
@@ -183,4 +183,17 @@ Update this file as each requirement is implemented. `O` (optional) requirements
 - **Renewal year (BR-REN-03):** the new year has to be later. A gap of more than one year is allowed and shown.
 - **Succession (FR-079):** the old letter stays valid until the first day of the new licence year, also when the new letter is issued earlier. A verified letter of the old database keeps the state VERIFIED (SRS 16.3).
 - **Imported letters** have the state IMPORTED (phase 1 wrote LEGACY; the update renames it). An approver verifies them against the paper register before a renewal can start from them.
-- **Not in phase 3:** printing the letter and the print history (NFR-38) belong to M09.
+- **Printing the letter and the print history (NFR-38)** came with phase 4 (M09).
+
+## Notes on phase 4
+- **A template is published only with a signed proof in every official language.** The proof is drawn with the real layout, the longest name and the longest address. A new font needs new proofs.
+- **A certificate is only a marked preview.** The original comes from a released print job. It can be opened again for 15 minutes, for example after a paper jam; afterwards the answer is 409 `ORIGINAL_PRINTED` and only marked copies are possible.
+- **The program counts the copies that were released and opened.** It cannot see what a printer does with the PDF.
+- **Reprints:** a reason is mandatory. The SRS gives the approval to the same right (`doc` M), so no second person is asked for.
+- **Voided letter:** no original any more; its marked copy says that it is void.
+- **Payments (FR-085):** an acknowledgement confirms the filing. Payment receipts are refused until `COLLECTIONS_ENABLED` is set after approval by finance.
+- **What a month counts:** new letters and renewals by the day of issue in the time zone of the authority. A replacement letter is listed but not counted. A letter voided later stays counted in its month of issue; the void is listed in the month in which it took effect. Verified letters of the old database are listed as IMPORTED and not counted.
+- **District (FR-093):** the one sealed in the letter, not the present address of the store. Letters without a known district have their own line.
+- **Rank (FR-095):** by the key of the old database, otherwise by letter number, from the highest down.
+- **Exports** can be fetched for 15 minutes and need a fresh code; housekeeping then removes the file. The frozen report stays.
+- **Comparison with the old report** uses its old filter only to check the migration. The monthly totals never come from it.

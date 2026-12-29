@@ -28,6 +28,7 @@ LIVE = ["ISSUED", "VERIFIED"]          # letters that stand for a licence
 USUAL = {"en": FormatProfile(language_tag="en", calendar_code="gregorian", date_pattern="d MMMM yyyy", numbering_system="latn"),
          "km": FormatProfile(language_tag="km", calendar_code="gregorian", date_pattern="ថ្ងៃទី dd ខែ MMMM ឆ្នាំ yyyy", numbering_system="khmr")}
 AFTER_ISSUE: list = []                 # M08 prepares the succession
+MORE_ABOUT_LETTER: list = []           # M09 adds what was printed
 
 
 def of_letter(column):
@@ -281,6 +282,8 @@ async def _letter_extra(ctx: Ctx, row: Letter) -> dict:
         link = (await ctx.db.execute(select(Replacement).where(mine == row.id, Replacement.state == "LINKED"))).scalar_one_or_none()
         if link:
             out[name] = {"letter_no": (await ctx.get(Letter, getattr(link, other), "letter_id")).letter_no, "reason": link.reason}
+    for step in MORE_ABOUT_LETTER:
+        out |= await step(ctx, row)
     return out
 
 

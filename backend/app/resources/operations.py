@@ -15,6 +15,7 @@ from app.models.licensing import LetterSnapshot, NumberSeries
 from app.models.operations import FederatedIdentity, IdentityProvider, IncidentRecord, ProvisioningEvent, RecoveryRun, ServiceSite
 from app.models.oversight import Event
 from app.models.privacy import ResidencyRule
+from app.resources.documents import replay_jobs
 from app.resources.oversight import check_chain
 from app.resources.privacy import reapply_erasures, region_denied, region_refusal, report_region
 from app.services.accounts import suspend
@@ -237,11 +238,12 @@ async def _reconcile(ctx: Ctx, row: RecoveryRun, p: dict) -> dict:
         row.state = "DIFFERENCES"
         return {"reopened": False, "differences": differences, "accepted": accepted}
     erased = await reapply_erasures(ctx.db, ctx.tenant.id)
+    papers = await replay_jobs(ctx)        # FR-158: pending originals, under the records they had
     row.state, row.restored_at = "RECONCILED", utc_now()
     await ctx.db.flush()
     still = await ctx.db.scalar(select(func.count(RecoveryRun.id)).where(RecoveryRun.state != "RECONCILED"))
     ctx.tenant.read_only = bool(still)
-    return {"reopened": not still, "differences": [], "accepted": accepted, "erased_again": erased, "missing_events_basis": p.get("missing_events_basis")}
+    return {"reopened": not still, "differences": [], "accepted": accepted, "erased_again": erased, "print_jobs": papers, "missing_events_basis": p.get("missing_events_basis")}
 
 
 async def _run_extra(ctx: Ctx, row: RecoveryRun) -> dict:

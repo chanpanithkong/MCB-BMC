@@ -4,6 +4,8 @@ import io
 import json
 import uuid
 from datetime import date, datetime, timedelta, timezone
+from types import SimpleNamespace
+from zoneinfo import ZoneInfo
 
 from PIL import Image, ImageDraw, ImageFont
 from sqlalchemy import func, select
@@ -22,12 +24,18 @@ from app.models.licensing import (
 from app.models.migration import Batch, Crosswalk, MigrationException, Reconciliation, SourceRow
 from app.models.operations import FederatedIdentity, IdentityProvider, IncidentRecord, ProvisioningEvent, RecoveryRun, ServiceSite
 from app.models.oversight import AccessReview, Disposal, Hold, RetentionRule
+from app.models.printing import Certificate, PrintJob, Receipt, Reprint
 from app.models.privacy import DataPolicy, Disclosure, DocumentAmendment, ErasureJob, PrivacyCase, ResidencyRule
+from app.models.reporting import Export, Period, ReportRun
+from app.resources import documents as printing, languages, reporting
+from app.resources.geography import path_of
 from app.resources.intake import seal
 from app.services import attachments
 from app.services.storage_service import store_object
 from app.resources.letters import USUAL
 from app.services.common import emit_event
+from app.services.documents import font_digest
+from app.services.engine import Ctx
 from app.services.policy import format_civil
 
 PLACES = [("001", "ភ្នំពេញ", "Phnom Penh", [
@@ -48,6 +56,10 @@ async def seed_demo_data(tenant_id: uuid.UUID) -> None:
         now, today = utc_now(), date.today()
         people = {u.username: u.id for u in (await db.execute(select(User))).scalars()}
         db.add(Tenant(office_code="PILOT-B", office_name="Pilot authority B", state="DRAFT", created_by=people["admin"]))
+
+        zone = ZoneInfo("Asia/Phnom_Penh")
+        # The samples of papers and months come from the same functions that people use
+        ctx = Ctx(db, SimpleNamespace(tenant=await db.get(Tenant, tenant_id), id=people["registrar"], username="registrar", zone=zone, today=lambda: now.astimezone(zone).date(), region=lambda *_: None), None)
 
         async def add(*rows):
             db.add_all(rows)
@@ -91,8 +103,13 @@ async def seed_demo_data(tenant_id: uuid.UUID) -> None:
         await add(CurrencyRule(jurisdiction_id=office.id, currency_code="USD", fraction_digits=2, rounding_mode="HALF_UP", effective_at=start, state="VALIDATED"),
                   CurrencyRule(jurisdiction_id=office.id, currency_code="KHR", fraction_digits=0, rounding_mode="HALF_UP", effective_at=start, state="VALIDATED"))
         templates = {(t.form_kind, t.locale): t for t in (await db.execute(select(Template))).scalars()}
-        for lang in ("km", "en"):
-            await add(TemplateReview(template_id=templates[("LICENCE_LETTER", lang)].id, locale_pack_id=packs[lang].id, longest_name=LONG_NAME, longest_address=LONG_ADDRESS, findings=[], state="DRAFT", created_by=people["language"]))
+        for lang in ("km", "en"):       # these two wait for their proof, so that the way to a published template can be tried
+            await add(TemplateReview(template_id=templates[("RENEWAL_LETTER", lang)].id, locale_pack_id=packs[lang].id, longest_name=LONG_NAME, longest_address=LONG_ADDRESS, findings=[], state="DRAFT", created_by=people["language"]))
+        for kind in ("LICENCE_LETTER", "NEW_REQUEST", "ACKNOWLEDGEMENT"):
+            for lang in ("km", "en"):
+                proof = await add(TemplateReview(template_id=templates[(kind, lang)].id, locale_pack_id=packs[lang].id, longest_name=LONG_NAME, longest_address=LONG_ADDRESS, findings=[], state="DRAFT", created_by=people["language"], reviewer_id=people["registrar"], decided_by=people["registrar"], decided_at=now))
+                data, proof.findings = await languages.render_proof(ctx, proof)
+                proof.font_digest, proof.proof_ref, proof.state, templates[(kind, lang)].state = font_digest(), attachments.digest(data), "SIGNED", "PUBLISHED"
 
         # ── Applicants, a letter and a waiting case
         this_year = await add(OperationYear(jurisdiction_id=office.id, year_value=str(year), opens_on=date(year, 1, 1), closes_on=date(year, 12, 31), state="OPEN", created_by=people["intake"]))
@@ -125,7 +142,7 @@ async def seed_demo_data(tenant_id: uuid.UUID) -> None:
 
         async def premises(store):
             line = (await db.execute(select(SiteAddress).where(SiteAddress.store_id == store.id, SiteAddress.state == "CONFIRMED"))).scalar_one()
-            return {"trading_name": shops[store.id], "store": str(store.id), "stall_numbers": store.local_numbers, "location_version": 1, "address_line_en": line.line_en, "address_line_kh": line.line_kh}
+            return {"trading_name": shops[store.id], "store": str(store.id), "stall_numbers": store.local_numbers, "location_version": 1, "path": await path_of(ctx, await db.get(Village, store.village_id)), "address_line_en": line.line_en, "address_line_kh": line.line_kh}
 
         async def letter(number, customer, store, period, issued, state="ISSUED", **more):
             place = await premises(store)
@@ -136,6 +153,7 @@ async def seed_demo_data(tenant_id: uuid.UUID) -> None:
             return row, await add(LetterSnapshot(letter_id=row.id, payload_json=sealed, digest=seal(sealed), state="SEALED"))
 
         letter_114, sealed_114 = await letter("114", keo, lotus, this_year, now - timedelta(days=60), description_en="Stall 007, No. 126, Street 271, Phnom Penh", description_kh="តូបលេខ ០០៧ ផ្ទះលេខ ១២៦ ផ្លូវ ២៧១ រាជធានីភ្នំពេញ")
+        letter_114.application_id = (await add(Application(customer_id=keo.id, store_id=lotus.id, operation_year_id=this_year.id, request_kind="NEW", submitted_at=now - timedelta(days=75), state="ISSUED", created_by=clerk))).id
         letter_31, sealed_31 = await letter("31", former, closed, old_year, now - timedelta(days=900))
         case = await add(Application(customer_id=keo.id, store_id=lotus.id, operation_year_id=next_year.id, request_kind="RENEWAL", submitted_at=now - timedelta(days=2), state="SUBMITTED"))
         waiting = await add(Application(customer_id=former.id, store_id=closed.id, operation_year_id=next_year.id, request_kind="NEW", submitted_at=now - timedelta(days=1), state="SUBMITTED"))
@@ -209,6 +227,7 @@ async def seed_demo_data(tenant_id: uuid.UUID) -> None:
         letter_110, _ = await letter("110", heng, central, this_year, now - timedelta(days=87), decision_id=earlier.id, application_id=finished.id)
         await add(Replacement(letter_id=misprint.id, successor_ref=letter_110.id, reason="The stall number was printed wrong", state="LINKED", created_by=approver, decided_by=approver, decided_at=now - timedelta(days=87)))
         cancelled, _ = await letter("112", lim, mekong, this_year, now - timedelta(days=70), "VOIDED")
+        cancelled.application_id = (await add(Application(customer_id=lim.id, store_id=mekong.id, operation_year_id=this_year.id, request_kind="NEW", submitted_at=now - timedelta(days=80), state="ISSUED", created_by=clerk))).id
         await add(Void(letter_id=cancelled.id, reason="Printed twice by mistake", authorized_by="Director, order 7", state="CONFIRMED", created_by=approver, decided_by=approver, decided_at=now - timedelta(days=69)))
 
         # ── Renewals: one finished, one under review, one to link
@@ -225,6 +244,32 @@ async def seed_demo_data(tenant_id: uuid.UUID) -> None:
         await add(CasePolicy(application_id=waiting.id, licence_class_id=standard.id, review_items=[], state="DRAFT"))
         await add(NameForm(customer_id=keo.id, language_tag="km", display_name="កែវ វិជ្ជា", script_code="Khmr", verified_by="intake", evidence_ref="Identity card", search_aliases=["កែវ វិជា"], state="VERIFIED"),
                   NameForm(customer_id=keo.id, language_tag="en", display_name="Keo Vichea", script_code="Latn", evidence_ref="Passport", search_aliases=["Keo Vichear"], state="DRAFT"))
+
+        # ── Papers: an original with a request for a copy, one to print, a request form and two receipts
+        registrar, papers = people["registrar"], {}
+        for lang in ("km", "en"):
+            papers[lang] = await add(Certificate(letter_id=letter_114.id, template_id=templates[("LICENCE_LETTER", lang)].id, created_by=registrar, decided_by=registrar, decided_at=now))
+            await printing._render(ctx, papers[lang], {})
+        first_print = await add(PrintJob(certificate_id=papers["km"].id, template_id=papers["km"].template_id, copies=2, created_by=registrar))
+        await printing._release(ctx, first_print, {})
+        first_print.printed_at, first_print.state = now - timedelta(days=59), "PRINTED"
+        await add(Reprint(print_job_id=first_print.id, reason="The holder lost the letter during a move", requested_by="registrar", copies=1, created_by=registrar), PrintJob(certificate_id=papers["en"].id, template_id=papers["en"].template_id, copies=1, created_by=registrar),
+                  PrintJob(submission_id=revisions[waiting.id].id, template_id=templates[("NEW_REQUEST", "km")].id, copies=1, created_by=registrar))
+        receipt = await add(Receipt(application_id=waiting.id, receipt_kind="ACKNOWLEDGEMENT", created_by=registrar, decided_by=registrar, decided_at=now - timedelta(days=1)))
+        await printing._record(ctx, receipt, {})
+        await add(Receipt(application_id=case.id, receipt_kind="ACKNOWLEDGEMENT", created_by=registrar))
+
+        # ── Months: the ones before are closed, this one is open
+        analyst, months = people["analyst"], sorted({(now - timedelta(days=d)).astimezone(ctx.me.zone).date().replace(day=1) for d in range(89)})
+        for first_day in months:
+            month = await add(Period(starts_on=first_day, ends_on=reporting.next_month(first_day), summary={}, created_by=analyst))
+            month.summary = await reporting._fill(ctx, month)
+            if first_day != months[-1]:
+                month.state, month.decided_by, month.decided_at = "CLOSED", analyst, now
+                run = await add(ReportRun(period_id=month.id, jurisdiction_id=office.id, zone_id=ctx.me.zone.key, as_of=now, filter_json={"month": f"{first_day:%Y-%m}", "district": None, "request_kind": None}, result={}, created_by=analyst, decided_by=analyst, decided_at=now))
+                await reporting._freeze(ctx, run, {})
+        await add(ReportRun(period_id=month.id, request_kind="RENEWAL", zone_id=ctx.me.zone.key, as_of=now, filter_json={"month": f"{first_day:%Y-%m}", "district": None, "request_kind": "RENEWAL"}, result={}, created_by=analyst),
+                  Export(report_run_id=run.id, content="DISTRICT_TOTALS", file_format="xlsx", purpose="Monthly letter to the ministry", valid_until=now - timedelta(days=2), removed_at=now - timedelta(days=2), state="EXPIRED", created_by=analyst))
 
         # ── Oversight
         rule = await add(RetentionRule(record_kind="LETTER_SNAPSHOT", duration_days=730, basis_ref="Archive decision 12", state="PUBLISHED", created_by=people["auditor"]))

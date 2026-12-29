@@ -3,7 +3,7 @@
 Order: platform foundation (done by the template) → modules phase by phase, respecting `Depends on`.
 Inside a phase build master-data modules before transactional ones.
 
-## Phase 1 (built; only FR-158, replay of print jobs, waits for M09)
+## Phase 1 (built; FR-158, replay of print jobs, came with phase 4)
 - [x] **M01 Staff access** — depends on: None; type: Core; brief: `docs/srs/modules/M01-*.md`
 - [x] **M02 Administrative geography** — depends on: IAM; type: Core; brief: `docs/srs/modules/M02-*.md`
 - [x] **M11 Access migration** — depends on: IAM, GEO; type: Core; brief: `docs/srs/modules/M11-*.md`
@@ -23,7 +23,7 @@ Inside a phase build master-data modules before transactional ones.
 - [x] **M07 Licence letters** — depends on: REV; type: Core; brief: `docs/srs/modules/M07-*.md`
 - [x] **M08 Annual renewal** — depends on: LIC; type: Core; brief: `docs/srs/modules/M08-*.md`
 
-## Phase 4
-- [ ] **M09 Document production** — depends on: LIC; type: Core; brief: `docs/srs/modules/M09-*.md`
-- [ ] **M10 Monthly reporting** — depends on: LIC; type: Core; brief: `docs/srs/modules/M10-*.md`
+## Phase 4 (built)
+- [x] **M09 Document production** — depends on: LIC; type: Core; brief: `docs/srs/modules/M09-*.md`
+- [x] **M10 Monthly reporting** — depends on: LIC; type: Core; brief: `docs/srs/modules/M10-*.md`
 

@@ -2,6 +2,7 @@
 import hashlib
 import re
 from datetime import date
+from typing import Optional
 from zoneinfo import ZoneInfo
 
 from sqlalchemy import func, select
@@ -11,7 +12,8 @@ from app.models.base import as_utc, utc_now
 from app.models.jurisdiction import Jurisdiction
 from app.models.languages import CurrencyRule, FormatProfile, LocalePack, NameForm, TemplateReview
 from app.models.licensing import Template
-from app.services.documents import font_digest, missing_glyphs, proof
+from app.services import layouts
+from app.services.documents import font_digest, missing_glyphs
 from app.services.engine import Action, Ctx, F, Resource, register
 from app.services.policy import DIGITS, ERA_OFFSET, LANGUAGE_TAG, ROUNDING, fallback_chain, format_civil, merged_strings, month_bounds, published_packs, quantize
 
@@ -174,20 +176,29 @@ register(Resource(
 
 
 # ─── Template reviews ──────────────────────────────────────────────────────
-FORM_TITLES = {"km": {"LICENCE_LETTER": "លិខិតអនុញ្ញាតអាជីវកម្មប្តូរប្រាក់", "RENEWAL_LETTER": "លិខិតបន្តអាជីវកម្មប្តូរប្រាក់"},
-               "en": {"LICENCE_LETTER": "Money changer business licence", "RENEWAL_LETTER": "Money changer business licence renewal"}}
-CAPTIONS = {"km": ("លេខលិខិត", "ឈ្មោះ", "អាសយដ្ឋាន"), "en": ("Letter number", "Name", "Address")}
-
-
 async def render_proof(ctx: Ctx, row: TemplateReview) -> tuple[bytes, list[str]]:
-    template = await ctx.get(Template, row.template_id, "template_id")
-    lang = template.locale if template.locale in CAPTIONS else "en"
-    number, name, address = CAPTIONS[lang]
-    title = FORM_TITLES[lang].get(template.form_kind, template.form_kind.replace("_", " ").title())
-    data, findings = proof(title, [(number, "KH-007", 1), (name, row.longest_name, 2), (address, row.longest_address, 4)], as_utc(row.created_at))
-    if template.locale not in CAPTIONS:
-        findings.append(f"No captions for {template.locale}")
-    return data, findings
+    """The real page of this template, filled with the longest name and address."""
+    template, pack = await ctx.get(Template, row.template_id, "template_id"), await ctx.get(LocalePack, row.locale_pack_id, "locale_pack_id")
+    return layouts.draw(template.form_kind, template.variant, layouts.Words(template.locale, pack.strings), layouts.sample(template.form_kind, row.longest_name, row.longest_address), office=ctx.tenant.office_name, heading=await national_heading(ctx),
+                        paper=template.paper_format, reference=reference_of(template, pack), created=as_utc(row.created_at), right_to_left=pack.direction == "rtl")
+
+
+async def national_heading(ctx: Ctx) -> bool:
+    """Only offices in Cambodia print the heading of the kingdom."""
+    return bool(await ctx.db.scalar(select(func.count(Jurisdiction.id)).where(Jurisdiction.country_code == "KH")))
+
+
+def reference_of(template: Template, pack: LocalePack, *more: str) -> str:
+    """WF-14: from a printed page one finds the layout, the revision of its texts and the exact font set."""
+    return " · ".join([f"{template.form_kind} {template.variant} {template.locale} {template.revision_no}", f"text {pack.revision_no}", f"font {font_digest()[:12]}", *more])
+
+
+async def signed_proof(ctx: Ctx, template: Template) -> Optional[TemplateReview]:
+    """The signature that covers the page as it is drawn today, with today's fonts (FR-139)."""
+    for row in (await ctx.db.execute(select(TemplateReview).where(TemplateReview.template_id == template.id, TemplateReview.state == "SIGNED", TemplateReview.font_digest == font_digest()).order_by(TemplateReview.decided_at.desc()))).scalars():
+        if row.proof_ref == hashlib.sha256((await render_proof(ctx, row))[0]).hexdigest():
+            return row
+    return None
 
 
 async def _review_check(ctx: Ctx, data: dict, row: TemplateReview | None = None) -> None:
@@ -223,11 +234,11 @@ async def _sign(ctx: Ctx, row: TemplateReview, p: dict) -> dict:
 
 async def missing_proofs(db, office: Jurisdiction, form_kind: str) -> list[dict]:
     """FR-139: every variant of the form in every official language needs a signed proof with the present font."""
-    templates = (await db.execute(select(Template).where(Template.form_kind == form_kind, Template.state != "RETIRED"))).scalars().all()
+    templates = (await db.execute(select(Template).where(Template.form_kind == form_kind, Template.state.in_(["DRAFT", "PUBLISHED"])))).scalars().all()
     variants = sorted({t.variant for t in templates}) or ["A"]
     signed = set((await db.execute(select(TemplateReview.template_id).where(TemplateReview.state == "SIGNED", TemplateReview.font_digest == font_digest()))).scalars())
     latest: dict = {}
-    for t in sorted(templates, key=lambda t: t.revision_no):
+    for t in sorted(templates, key=lambda t: (t.state == "PUBLISHED", t.revision_no)):
         latest[(t.variant, t.locale)] = t
     return [{"form_kind": form_kind, "variant": v, "language": lang} for v in variants for lang in office.official_languages if (v, lang) not in latest or latest[(v, lang)].id not in signed]
 
