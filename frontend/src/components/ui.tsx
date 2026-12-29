@@ -485,7 +485,7 @@ export function Select({
         id={id}
         type="button"
         disabled={disabled}
-        aria-label={ariaLabel}
+        aria-label={ariaLabel ? `${ariaLabel}: ${displayLabel}` : undefined}
         aria-haspopup="listbox"
         aria-expanded={open}
         data-slot="select"
@@ -885,15 +885,25 @@ export function Textarea({ className, placeholder, ...props }: React.ComponentPr
 /** Label, input, help and the message of the server for one field. */
 export function Field({ label, required = false, help, error, htmlFor, className, children }: { label: string; required?: boolean; help?: string; error?: string; htmlFor?: string; className?: string; children: React.ReactNode }) {
   const { tr } = useAuth();
+  // The control may be any component, so it is found by its id: a screen reader reads the help and the error with it (NFR-49)
+  useEffect(() => {
+    const control = htmlFor ? document.getElementById(htmlFor) : null;
+    if (!control) return;
+    const notes = [error && `${htmlFor}-error`, help && `${htmlFor}-help`].filter(Boolean).join(" ");
+    if (notes) control.setAttribute("aria-describedby", notes);
+    else control.removeAttribute("aria-describedby");
+    if (error) control.setAttribute("aria-invalid", "true");
+    else control.removeAttribute("aria-invalid");
+  });
   return (
-    <div className={cn("min-w-0", className)}>
+    <div className={cn("min-w-0", className)} data-field={htmlFor}>
       <label htmlFor={htmlFor} className="mb-1 block text-xs font-medium text-muted-foreground khmer-safe">
         {tr(label)}
         {required && <span className="text-danger"> *</span>}
       </label>
       {children}
-      {help && <p className="mt-1 text-xs text-muted-foreground khmer-safe">{tr(help)}</p>}
-      {error && <p className="mt-1 text-xs font-medium text-danger khmer-safe">{error}</p>}
+      {help && <p id={htmlFor && `${htmlFor}-help`} className="mt-1 text-xs text-muted-foreground khmer-safe">{tr(help)}</p>}
+      {error && <p id={htmlFor && `${htmlFor}-error`} className="mt-1 text-xs font-medium text-danger khmer-safe">{error}</p>}
     </div>
   );
 }

@@ -10,7 +10,7 @@
 set -u
 export LC_ALL=C PGCONNECT_TIMEOUT=10
 B=${BACKUP_DIR:-/backups}; COPY=${COPY_DIR:-/copy}; DATA=${DATA_DIR:-/data}
-EVERY=${BACKUP_EVERY_MINUTES:-10}; DAYS=${BACKUP_RETENTION_DAYS:-14}
+EVERY=${BACKUP_EVERY_MINUTES:-10}; DAYS=${BACKUP_RETENTION_DAYS:-35}; MONTHS=${BACKUP_RETENTION_MONTHS:-12}
 DB=$PGDATABASE; S=$B/.state
 RECENT=12; HOURLY=24
 KEEP=""  # set: clear nothing away
@@ -34,12 +34,13 @@ write_status() {
   } > "$B/status.json.tmp" && chmod 644 "$B/status.json.tmp" && mv "$B/status.json.tmp" "$B/status.json"
 }
 
-# Keeps the newest files, then the last one of each hour, then the last one of each day.
-prune() { # folder prefix recent hours days
-  ls "$1" | grep -E "^$2_[0-9]{8}_[0-9]{6}\." | sort -r | awk -v r="$3" -v h="$4" -v d="$5" -v p="$2" '
-    { t = substr($0, length(p) + 2); day = substr(t, 1, 8); hour = substr(t, 1, 11); keep = NR <= r
+# Keeps the newest files, then the last one of each hour, of each day and of each month.
+prune() { # folder prefix recent hours days months
+  ls "$1" | grep -E "^$2_[0-9]{8}_[0-9]{6}\." | sort -r | awk -v r="$3" -v h="$4" -v d="$5" -v m="${6:-0}" -v p="$2" '
+    { t = substr($0, length(p) + 2); day = substr(t, 1, 8); month = substr(t, 1, 6); hour = substr(t, 1, 11); keep = NR <= r
       if (!(hour in hs) && nh < h) { hs[hour]; nh++; keep = 1 }
       if (!(day in ds) && nd < d) { ds[day]; nd++; keep = 1 }
+      if (!(month in ms) && nm < m) { ms[month]; nm++; keep = 1 }
       if (!keep) print }' | while read -r old; do rm -f "${1:?}/${old:?}"; done
 }
 
@@ -79,7 +80,7 @@ copy_newest() {
       rm -f "${COPY:?}/${f:?}.part"; say "FAILED: copy of $f"; put copy_error "The copy to the backup folder failed. Check that the disk is connected and has free space."; return 1
     fi
   done
-  [ -n "$KEEP" ] || { prune "$COPY" db 3 6 "$DAYS"; prune "$COPY" files 2 0 7; }
+  [ -n "$KEEP" ] || { prune "$COPY" db 3 6 "$DAYS" "$MONTHS"; prune "$COPY" files 2 0 7; }
   put copy_ok_at "$(utc)"; put copy_error ""
 }
 
@@ -114,7 +115,7 @@ backup_once() { # force?
     fi
   fi
 
-  [ -n "$KEEP" ] || { prune "$B" db $RECENT $HOURLY "$DAYS"; prune "$B" files 2 0 7; }
+  [ -n "$KEEP" ] || { prune "$B" db $RECENT $HOURLY "$DAYS" "$MONTHS"; prune "$B" files 2 0 7; }
   put last_ok_at "$(utc)"; put error ""
   copy_newest; write_status
 }
@@ -149,7 +150,7 @@ locked() { exec 9> "$B/.lock"; flock 9; }
 case "${1:-run}" in
   run)
     trap 'exit 0' TERM INT
-    put started_at "$(utc)"; write_status; say "a backup every $EVERY minutes, kept for $DAYS days"
+    put started_at "$(utc)"; write_status; say "a backup every $EVERY minutes, kept for $DAYS days and one of each month for $MONTHS months"
     while :; do
       begin=$(date +%s); wait_for=$((EVERY * 60))
       ( locked; backup_once ); r=$?

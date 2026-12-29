@@ -39,8 +39,8 @@ export function StepUpDialog() {
     e.stopPropagation();
     setBusy(true);
     try {
-      const res = await apiFetch<{ access_token?: string; refresh_token?: string }>("/auth/step-up", { method: "POST", body: JSON.stringify({ code }) });
-      if (res.access_token) setTokens(res.access_token, res.refresh_token);
+      const res = await apiFetch<{ access_token?: string }>("/auth/step-up", { method: "POST", body: JSON.stringify({ code }) });
+      if (res.access_token) setTokens(res.access_token);
       finish(true);
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err));

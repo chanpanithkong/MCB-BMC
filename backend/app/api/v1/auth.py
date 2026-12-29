@@ -1,4 +1,5 @@
 """Sign-in, enrolment, sessions and the own account (M01, SEC-01 to SEC-04, SEC-28)."""
+import hmac
 import io
 import uuid
 from datetime import timedelta
@@ -45,10 +46,6 @@ class LoginRequest(BaseModel):
     username: str = Field(..., min_length=2, max_length=150)
     password: str = Field(..., min_length=1, max_length=128)
     totp_code: Optional[str] = Field(default=None, max_length=12)
-
-
-class RefreshRequest(BaseModel):
-    refresh_token: Optional[str] = Field(default=None, max_length=200)
 
 
 class LanguagePrefRequest(BaseModel):
@@ -148,16 +145,25 @@ async def _describe(db: AsyncSession, me: CurrentUser) -> Dict[str, Any]:
     }
 
 
-def _set_cookie(request: Request, response: Response, name: str, value: str, seconds: int) -> None:
-    response.set_cookie(key=name, value=value, httponly=True, samesite="strict" if name == "refresh_token" else "lax", max_age=seconds, secure=request.headers.get("X-Forwarded-Proto") == "https", path="/api")
+# Names of their own: cookies do not know ports, so another system on the same computer would overwrite a common name
+REFRESH_COOKIE, CSRF_COOKIE = "mbl_refresh", "mbl_csrf"
+
+
+def _csrf(raw: str) -> str:
+    return digest(f"csrf:{raw}")[:43]
+
+
+def _set_cookie(request: Request, response: Response, name: str, value: str, seconds: int, same_site: str = "strict", readable: bool = False) -> None:
+    response.set_cookie(key=name, value=value, httponly=not readable, samesite=same_site, max_age=seconds, secure=request.headers.get("X-Forwarded-Proto") == "https", path="/" if readable else "/api")
 
 
 async def _tokens(db: AsyncSession, request: Request, response: Response, session: UserSession) -> Dict[str, str]:
     raw = new_opaque_token()
     db.add(RefreshToken(tenant_id=session.tenant_id, session_id=session.id, token_digest=digest(raw)))
     left = int((as_utc(session.valid_until) - utc_now()).total_seconds())
-    _set_cookie(request, response, "refresh_token", raw, max(left, 1))
-    return {"access_token": create_access_token(str(session.user_id), str(session.tenant_id), str(session.id)), "refresh_token": raw, "token_type": "bearer"}
+    _set_cookie(request, response, REFRESH_COOKIE, raw, max(left, 1))           # SEC-03: no script can read it
+    _set_cookie(request, response, CSRF_COOKIE, _csrf(raw), max(left, 1), readable=True)
+    return {"access_token": create_access_token(str(session.user_id), str(session.tenant_id), str(session.id)), "token_type": "bearer"}
 
 
 async def _start_session(db: AsyncSession, user: User, request: Request, response: Response, assurance: int, provider_id: Optional[uuid.UUID] = None) -> Dict[str, Any]:
@@ -301,7 +307,7 @@ async def sso_start(provider_id: uuid.UUID, request: Request, response: Response
         raise not_found("Identity provider")
     state, nonce, verifier = new_opaque_token(), new_opaque_token(), new_opaque_token()
     url = await sso.start_url(provider, _redirect_uri(request), state, nonce, verifier)
-    _set_cookie(request, response, "sso_flow", data_cipher().encrypt(sign_token({"type": "sso", "pid": str(provider.id), "state": state, "nonce": nonce, "verifier": verifier}, timedelta(minutes=10)).encode()).decode(), 600)
+    _set_cookie(request, response, "sso_flow", data_cipher().encrypt(sign_token({"type": "sso", "pid": str(provider.id), "state": state, "nonce": nonce, "verifier": verifier}, timedelta(minutes=10)).encode()).decode(), 600, same_site="lax")
     return ok({"url": url})
 
 
@@ -331,13 +337,20 @@ async def sso_finish(payload: SsoFinish, request: Request, response: Response, s
 
 
 # ─── Sessions ──────────────────────────────────────────────────────────────
+def _same_origin(request: Request) -> bool:
+    origin = request.headers.get("Origin")
+    return not origin or origin in get_settings().CORS_ORIGINS or urlsplit(origin).netloc == request.headers.get("Host")
+
+
 @router.post("/refresh")
 @session_paths.post("/refresh", summary="API-IAM-027: renew the access token")
-async def refresh_access_token(request: Request, response: Response, body: Optional[RefreshRequest] = None, refresh_token_cookie: Optional[str] = Cookie(default=None, alias="refresh_token"), db: AsyncSession = Depends(get_db)):
-    # The token that the app names comes first: at the same address the cookie may belong to another person
-    raw = (body.refresh_token if body else None) or refresh_token_cookie
+async def refresh_access_token(request: Request, response: Response, db: AsyncSession = Depends(get_db)):
+    """SEC-09: the token comes from its cookie only, and a page of another site can neither read the second cookie nor send it as a header."""
+    raw = request.cookies.get(REFRESH_COOKIE)
     if not raw:
         raise unauthorized("ERR_TOKEN_EXPIRED", "Missing refresh token")
+    if not _same_origin(request) or not hmac.compare_digest(request.headers.get("X-CSRF-Token", "").encode(), _csrf(raw).encode()):
+        raise AppException(403, "CSRF_REFUSED", "This request did not come from the program. Please sign in again.", "សំណើនេះមិនបានមកពីកម្មវិធីទេ។ សូមចូលម្តងទៀត។")
     await tenancy.bind(db, "installation")
     over = unauthorized("ERR_TOKEN_EXPIRED", "Please sign in again")
     token = (await db.execute(select(RefreshToken).where(RefreshToken.token_digest == digest(raw)).with_for_update())).scalar_one_or_none()
@@ -366,7 +379,8 @@ async def logout(response: Response, me: CurrentUser = Depends(get_current_user)
     me.session.state = "REVOKED"
     await emit_event(db, "sessions.ended", f"sessions:{me.session.id}", me.username)
     await db.commit()
-    response.delete_cookie("refresh_token", path="/api")
+    response.delete_cookie(REFRESH_COOKIE, path="/api")
+    response.delete_cookie(CSRF_COOKIE, path="/")
     return ok({"logged_out": True})
 
 

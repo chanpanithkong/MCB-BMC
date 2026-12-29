@@ -223,7 +223,7 @@ export function ResourceScreen({ path }: { path: string }) {
       />
       <Card className="p-4">
         <div className="mb-3 grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-4">
-          <div className="relative">
+          <div className="relative self-start">
             <Search className="pointer-events-none absolute top-1/2 start-3 size-4 -translate-y-1/2 text-muted-foreground" />
             <Input aria-label={tr("Search")} className="ps-9" placeholder="Search..." value={text} onChange={(e) => setText(e.target.value)} />
           </div>

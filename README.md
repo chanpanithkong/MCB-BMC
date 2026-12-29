@@ -64,7 +64,7 @@ again when the address of the computer changes. The second one sets the password
 Make a backup, copy the new files over the old ones and run `ops\setup.ps1` again. It adds the new tables and columns; records stay.
 
 ### Backups
-The `pg_backup` container saves the database and the stored files every 10 minutes, keeps them for 14 days, copies them to
+The `pg_backup` container saves the database and the stored files every 10 minutes, keeps one of each day for 35 days and one of each month for 12 months, copies them to
 `BACKUP_FOLDER` (`backups/`, best on another disk) and practises a restore every day. When this fails, the staff get an alert.
 
 ```powershell

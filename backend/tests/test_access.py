@@ -103,12 +103,12 @@ async def test_a_grant_for_the_whole_authority_needs_two_administrators(people):
 async def test_ac009_a_suspension_ends_every_session(people):
     row, person = await new_person(people, "ANALYST")
     client = person.client
-    tokens = (await client.post(f"{API}/sessions/login", json={"username": row["username"], "password": OWN})).json()["data"]
+    await client.post(f"{API}/sessions/login", json={"username": row["username"], "password": OWN})
     admin = await people("administrator")
     done = await admin.act("users", row, "suspend", reason="Left the office")
     assert done["outcome"]["sessions_ended"] == 2
     await person.get("/auth/me", 401)
-    assert (await client.post(f"{API}/sessions/refresh", json={"refresh_token": tokens["refresh_token"]})).status_code == 401
+    assert (await client.post(f"{API}/sessions/refresh", headers={"X-CSRF-Token": client.cookies["mbl_csrf"]})).status_code == 401
     assert (await client.post(f"{API}/auth/login", json={"username": row["username"], "password": OWN})).status_code == 401
 
 
@@ -123,17 +123,30 @@ async def test_one_session_can_be_revoked(people):
 
 
 async def test_refresh_tokens_rotate_and_a_copy_ends_the_session(client, own_db):
-    first = (await client.post(f"{API}/auth/login", json={"username": "analyst", "password": PASSWORDS["analyst"]})).json()["data"]
-    client.cookies.clear()
-    second = (await client.post(f"{API}/auth/refresh", json={"refresh_token": first["refresh_token"]})).json()["data"]
-    assert second["refresh_token"] != first["refresh_token"]
+    async def renew(pair: tuple[str, str], **headers):
+        client.cookies.clear()
+        return await client.post(f"{API}/auth/refresh", headers={"Cookie": f"mbl_refresh={pair[0]}", "X-CSRF-Token": pair[1], **headers})
+
+    def pair():
+        return client.cookies["mbl_refresh"], client.cookies["mbl_csrf"]
+
+    answer = await client.post(f"{API}/auth/login", json={"username": "analyst", "password": PASSWORDS["analyst"]})
+    set_by = {c.split("=")[0]: c.lower() for c in answer.headers.get_list("set-cookie")}
+    assert "refresh_token" not in answer.json()["data"]                                          # SEC-03: no script ever sees it
+    assert "httponly" in set_by["mbl_refresh"] and "samesite=strict" in set_by["mbl_refresh"] and "path=/api" in set_by["mbl_refresh"]
+    first = pair()
+    # SEC-09: without the second value, or from the page of another site, nothing is renewed
+    for wrong in ({"X-CSRF-Token": ""}, {"X-CSRF-Token": "guess"}, {"Origin": "https://evil.example"}, {"Origin": "null"}):
+        refused = await renew(first, **wrong)
+        assert refused.status_code == 403 and refused.json()["error"]["code"] == "CSRF_REFUSED"
+    fresh = await renew(first, Origin="http://test")
+    second, token = pair(), fresh.json()["data"]["access_token"]
+    assert fresh.status_code == 200 and second[0] != first[0]
     await own_db.execute(update(RefreshToken).where(RefreshToken.used_at.is_not(None)).values(used_at=utc_now() - timedelta(minutes=5)))
     await own_db.commit()
-    client.cookies.clear()
-    assert (await client.post(f"{API}/auth/refresh", json={"refresh_token": first["refresh_token"]})).status_code == 401
-    client.cookies.clear()
-    assert (await client.post(f"{API}/auth/refresh", json={"refresh_token": second["refresh_token"]})).status_code == 401
-    assert (await client.get(f"{API}/auth/me", headers={"Authorization": f"Bearer {second['access_token']}"})).status_code == 401
+    assert (await renew(first)).status_code == 401
+    assert (await renew(second)).status_code == 401
+    assert (await client.get(f"{API}/auth/me", headers={"Authorization": f"Bearer {token}"})).status_code == 401
 
 
 async def test_a_session_ends_when_nobody_uses_it(client, own_db):

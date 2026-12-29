@@ -45,7 +45,6 @@ interface SignInAnswer {
   qr_svg?: string;
   waiting_for_activation?: boolean;
   access_token?: string;
-  refresh_token?: string;
   user?: UserProfile;
 }
 
@@ -181,7 +180,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     if (res.mfa_setup_required) return { need: "enrolment", setupToken: res.setup_token ?? "", secret: res.secret ?? "", qr: res.qr_svg ?? "" };
     if (res.waiting_for_activation) return { need: "activation" };
     if (res.access_token && res.user) {
-      setTokens(res.access_token, res.refresh_token);
+      setTokens(res.access_token);
       showUser(res.user);
       setLoading(false);
       router.push("/");

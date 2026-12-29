@@ -113,7 +113,8 @@ services:
       PGPASSWORD: ${POSTGRES_PASSWORD:?Run ops/setup.ps1 first}
       BUCKET: mbl-uploads
       BACKUP_EVERY_MINUTES: ${BACKUP_EVERY_MINUTES:-10}
-      BACKUP_RETENTION_DAYS: ${BACKUP_RETENTION_DAYS:-14}
+      BACKUP_RETENTION_DAYS: ${BACKUP_RETENTION_DAYS:-35}
+      BACKUP_RETENTION_MONTHS: ${BACKUP_RETENTION_MONTHS:-12}
       TZ: Asia/Phnom_Penh
     entrypoint: ["sh", "/ops/backup.sh"]
     command: ["run"]

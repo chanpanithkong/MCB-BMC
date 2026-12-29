@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useRef, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { Download, FileJson, Plus, Trash2 } from "lucide-react";
 import { useAuth } from "@/components/auth-provider";
 import { WEEKDAYS } from "@/components/resource/facts";
@@ -178,6 +178,15 @@ function FieldInput({ field: f, value, row, onChange, id }: { field: FieldDef; v
 export function FormFields({ fields, draft, row, error, onChange, prefix }: { fields: FieldDef[]; draft: Draft; row?: Row | null; error?: ApiError | null; onChange: (d: Draft) => void; prefix: string }) {
   const { tr, lang, user } = useAuth();
   const wrong = Object.fromEntries((error?.fields ?? []).map((d) => [d.field.split(".")[0], (lang === "km" ? d.message_km : d.message_en) || tr("Check this entry")]));
+  // NFR-34: after a refusal the cursor stands in the first field that is wrong
+  useEffect(() => {
+    const refused = new Set((error?.fields ?? []).map((d) => d.field.split(".")[0]));
+    const first = fields.find((f) => refused.has(f.name));
+    if (!first) return;
+    const id = `${prefix}-${first.name}`;
+    (document.getElementById(id) ?? document.querySelector<HTMLElement>(`[data-field="${id}"] :is(input, button)`))?.focus();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [error]);
   return (
     <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
       {fields.map((f) => {
@@ -186,7 +195,7 @@ export function FormFields({ fields, draft, row, error, onChange, prefix }: { fi
         if (f.kind === "bool")
           return (
             <label key={f.name} className="flex cursor-pointer items-start gap-2.5 self-center text-sm khmer-safe">
-              <input type="checkbox" className="mt-1 size-4" checked={Boolean(draft[f.name])} onChange={(e) => set(e.target.checked)} />
+              <input id={id} type="checkbox" className="mt-1 size-4" aria-invalid={wrong[f.name] ? true : undefined} checked={Boolean(draft[f.name])} onChange={(e) => set(e.target.checked)} />
               <span>
                 {tr(f.label)}
                 {f.help && <span className="block text-xs text-muted-foreground">{tr(f.help)}</span>}

@@ -7,10 +7,11 @@ export function getAccessToken(): string | null {
   return localStorage.getItem("app_access_token");
 }
 
-export function setTokens(access: string, refresh?: string) {
+/** Only the short-lived token is kept here. The one that renews it is in a cookie that no script can read (SEC-03). */
+export function setTokens(access: string) {
   if (typeof window === "undefined") return;
   localStorage.setItem("app_access_token", access);
-  if (refresh) localStorage.setItem("app_refresh_token", refresh);
+  localStorage.removeItem("app_refresh_token"); // left by earlier versions
 }
 
 export function clearTokens() {
@@ -45,17 +46,16 @@ let renewing: Promise<boolean> | null = null;
 /** One renewal at a time: each refresh token works once, so parallel requests share the answer. */
 function renew(): Promise<boolean> {
   renewing ??= (async () => {
-    const refresh = localStorage.getItem("app_refresh_token");
-    if (!refresh) return false;
+    const proof = /(?:^|; )mbl_csrf=([^;]+)/.exec(document.cookie)?.[1];
+    if (!proof) return false;
     try {
       const res = await fetch(`${API_BASE}/auth/refresh`, {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ refresh_token: refresh }),
+        headers: { "X-CSRF-Token": proof },
       });
       if (!res.ok) return false;
       const json = await res.json();
-      setTokens(json.data.access_token, json.data.refresh_token);
+      setTokens(json.data.access_token);
       return true;
     } catch {
       return false;

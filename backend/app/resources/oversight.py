@@ -8,7 +8,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.exceptions import conflict, forbidden, unprocessable
 from app.models.auth import Grant, Role, User
-from app.models.base import as_utc, utc_now
+from app.models.base import utc_now
 from app.models.licensing import Letter, LetterSnapshot
 from app.models.migration import SourceRow
 from app.models.oversight import AccessReview, Disposal, Event, Hold, RetentionRule

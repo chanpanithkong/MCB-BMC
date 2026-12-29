@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { headers } from "next/headers";
 import localFont from "next/font/local";
 import "./globals.css";
 import { AuthProvider } from "@/components/auth-provider";
@@ -37,7 +38,8 @@ export const metadata: Metadata = {
 
 const themeScript = `try{var t=localStorage.getItem("app.theme");if(t)document.documentElement.dataset.theme=t;var a=localStorage.getItem("app.accent");if(a)document.documentElement.dataset.accent=a;var x=localStorage.getItem("app.text");if(x&&x!=="md")document.documentElement.dataset.text=x}catch(e){}`;
 
-export default function RootLayout({ children }: { children: React.ReactNode }) {
+export default async function RootLayout({ children }: { children: React.ReactNode }) {
+  const nonce = (await headers()).get("x-nonce") ?? undefined; // from middleware.ts
   return (
     <html
       lang="en"
@@ -45,7 +47,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
       suppressHydrationWarning
     >
       <head>
-        <script dangerouslySetInnerHTML={{ __html: themeScript }} />
+        <script nonce={nonce} suppressHydrationWarning dangerouslySetInnerHTML={{ __html: themeScript }} />
       </head>
       <body className="font-sans">
         <AuthProvider>
