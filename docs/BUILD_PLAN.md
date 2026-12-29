@@ -18,10 +18,10 @@ Inside a phase build master-data modules before transactional ones.
 - [x] **M04 Business premises** — depends on: CUS; type: Core; brief: `docs/srs/modules/M04-*.md`
 - [x] **M05 Application intake** — depends on: SIT; type: Core; brief: `docs/srs/modules/M05-*.md`
 
-## Phase 3
-- [ ] **M06 Case review** — depends on: APP; type: Core; brief: `docs/srs/modules/M06-*.md`
-- [ ] **M07 Licence letters** — depends on: REV; type: Core; brief: `docs/srs/modules/M07-*.md`
-- [ ] **M08 Annual renewal** — depends on: LIC; type: Core; brief: `docs/srs/modules/M08-*.md`
+## Phase 3 (built)
+- [x] **M06 Case review** — depends on: APP; type: Core; brief: `docs/srs/modules/M06-*.md`
+- [x] **M07 Licence letters** — depends on: REV; type: Core; brief: `docs/srs/modules/M07-*.md`
+- [x] **M08 Annual renewal** — depends on: LIC; type: Core; brief: `docs/srs/modules/M08-*.md`
 
 ## Phase 4
 - [ ] **M09 Document production** — depends on: LIC; type: Core; brief: `docs/srs/modules/M09-*.md`

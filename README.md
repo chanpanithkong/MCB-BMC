@@ -1,8 +1,8 @@
 # Money Changer Business Licensing System (MBL)
 
-Implementation of **MBL SRS**, phases 1 and 2: staff access, administrative geography, Access migration, oversight and retention,
-jurisdiction policies, languages and formats, privacy, enterprise operations, applicant register, business premises and
-application intake. **No licence can be issued yet**: review and letters are phase 3. Built from the SRS with the `srs-app-builder` skill; see
+Implementation of **MBL SRS**, phases 1 to 3: staff access, administrative geography, Access migration, oversight and retention,
+jurisdiction policies, languages and formats, privacy, enterprise operations, applicant register, business premises,
+application intake, case review, licence letters and annual renewal. **Letters cannot be printed yet**: documents and monthly reports are phase 4. Built from the SRS with the `srs-app-builder` skill; see
 `docs/TRACEABILITY.md` for the requirement → code → test map and `docs/BUILD_PLAN.md` for delivery phases.
 
 ## Architecture
@@ -32,14 +32,21 @@ again when the address of the computer changes. The second one sets the password
 - Every member of staff connects an authenticator app. Approvals and exports ask for a fresh code.
 - Keep a copy of `.env` **apart from the backups**. Without `DATA_ENCRYPTION_KEY` the staged Access rows and the authenticator keys in a backup cannot be read.
 - Old Access database: set `ACCESS_IMPORT_ENABLED=true` in `.env`, run `docker compose up -d`, upload a copy of the file in Batches, and switch it off when the migration is signed.
-- Set `SERVICE_REGION` and `DATA_REGIONS` in `.env` when service sites and residency rules are in use.
+- Set `SERVICE_REGION` and `DATA_REGIONS` in `.env` when service sites and residency rules are in use. As soon as a service site is registered, no letter can be issued without `SERVICE_REGION`. The sample records of a test system have one, so set `SERVICE_REGION=KH-PNH` there.
 
 ### Before the first application
 1. Operation years: make the year with its first and last day for applications, then **Open**.
 2. Requirements: make the items for new applications and for renewals (a renewal needs `PRIOR_LETTER`), then **Publish** each list.
 3. Then: applicant, company, store, application, evidence, **Submit**. The panel of each record has buttons for the next one.
 
-### Update from phase 1
+### From the application to the letter
+1. Intake binds the licence class of the case (Case policies, **Bind**).
+2. An approver makes the number series of the year with the last number of the paper register, then **Approve and open**.
+3. A reviewer **claims** the case in Assignments, raises findings or not, writes a recommendation and **forwards** it.
+4. An approver who took no part before **decides** it in Decisions, then **issues** the letter in Letters.
+5. Renewal: make the Renewal record with the old letter number and **Find the old letter**, check owner, year and changes in its panel, then submit the application.
+
+### Update from an earlier phase
 Make a backup, copy the new files over the old ones and run `ops\setup.ps1` again. It adds the new tables and columns; records stay.
 
 ### Backups

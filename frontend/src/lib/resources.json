@@ -4097,6 +4097,1307 @@
    }
   ]
  },
+ "assignments": {
+  "module": "rev",
+  "title": "Assignments",
+  "purpose": "Allow only one active reviewer for a revision.",
+  "ui": "UI-REV-01",
+  "states": [
+   "DRAFT",
+   "CLAIMED",
+   "COMPLETED",
+   "RETURNED"
+  ],
+  "creatable": true,
+  "patch": true,
+  "editable": [
+   "DRAFT"
+  ],
+  "initial": "DRAFT",
+  "order": "due_on",
+  "fields": [
+   {
+    "name": "submission_id",
+    "label": "Revision to review",
+    "kind": "text",
+    "required": true,
+    "listed": true,
+    "write": true,
+    "edit": false,
+    "ref": "submissions",
+    "max": 200
+   },
+   {
+    "name": "user_id",
+    "label": "Reviewer",
+    "kind": "text",
+    "required": false,
+    "listed": true,
+    "write": false,
+    "edit": false,
+    "ref": "users",
+    "max": 200
+   },
+   {
+    "name": "due_on",
+    "label": "Due on",
+    "kind": "day",
+    "required": true,
+    "listed": true,
+    "write": true,
+    "edit": true
+   },
+   {
+    "name": "return_reason",
+    "label": "Reason of the return",
+    "kind": "long",
+    "required": false,
+    "listed": false,
+    "write": false,
+    "edit": false
+   }
+  ],
+  "actions": [
+   {
+    "name": "claim",
+    "label": "Claim",
+    "letter": "M",
+    "states": [
+     "DRAFT"
+    ],
+    "help": "You become the only reviewer of this revision.",
+    "params": []
+   },
+   {
+    "name": "return",
+    "label": "Return to intake",
+    "letter": "M",
+    "states": [
+     "CLAIMED"
+    ],
+    "help": "For defects that need a new revision. Your findings stay open.",
+    "params": [
+     {
+      "name": "reason",
+      "label": "What has to be corrected",
+      "kind": "long",
+      "required": true,
+      "listed": true,
+      "write": true,
+      "edit": true
+     }
+    ]
+   },
+   {
+    "name": "release",
+    "label": "Give back to the list",
+    "letter": "M",
+    "states": [
+     "CLAIMED"
+    ],
+    "help": "Another reviewer can claim it then.",
+    "params": [
+     {
+      "name": "reason",
+      "label": "Reason",
+      "kind": "long",
+      "required": true,
+      "listed": true,
+      "write": true,
+      "edit": true
+     }
+    ]
+   }
+  ]
+ },
+ "findings": {
+  "module": "rev",
+  "title": "Findings",
+  "purpose": "Block recommendation while any mandatory defect is open.",
+  "ui": "UI-REV-02",
+  "states": [
+   "DRAFT",
+   "RAISED",
+   "CLOSED",
+   "WITHDRAWN"
+  ],
+  "creatable": true,
+  "patch": true,
+  "editable": [
+   "DRAFT"
+  ],
+  "initial": "DRAFT",
+  "order": "-created_at",
+  "fields": [
+   {
+    "name": "assignment_id",
+    "label": "Assignment",
+    "kind": "text",
+    "required": true,
+    "listed": true,
+    "write": true,
+    "edit": false,
+    "ref": "assignments",
+    "max": 200
+   },
+   {
+    "name": "item_code",
+    "label": "Item",
+    "kind": "text",
+    "required": true,
+    "listed": true,
+    "write": true,
+    "edit": true,
+    "help": "Capital letters, such as STALL_NUMBER or IDENTITY",
+    "max": 40
+   },
+   {
+    "name": "severity",
+    "label": "Severity",
+    "kind": "text",
+    "required": true,
+    "listed": true,
+    "write": true,
+    "edit": true,
+    "options": [
+     "MANDATORY",
+     "MINOR"
+    ],
+    "help": "An open MANDATORY finding blocks the approval",
+    "max": 20
+   },
+   {
+    "name": "note",
+    "label": "Note",
+    "kind": "long",
+    "required": true,
+    "listed": true,
+    "write": true,
+    "edit": true
+   }
+  ],
+  "actions": [
+   {
+    "name": "raise",
+    "label": "Raise",
+    "letter": "M",
+    "states": [
+     "DRAFT"
+    ],
+    "help": "From now on intake sees this finding. It stays open until a correction is confirmed.",
+    "params": []
+   },
+   {
+    "name": "withdraw",
+    "label": "Withdraw",
+    "letter": "M",
+    "states": [
+     "DRAFT"
+    ],
+    "help": "Only for a draft that nobody else has seen.",
+    "params": []
+   }
+  ]
+ },
+ "corrections": {
+  "module": "rev",
+  "title": "Corrections",
+  "purpose": "Require a response and a reviewer confirmation for each defect.",
+  "ui": "UI-REV-03",
+  "states": [
+   "DRAFT",
+   "CLOSED"
+  ],
+  "creatable": true,
+  "patch": true,
+  "editable": [
+   "DRAFT"
+  ],
+  "initial": "DRAFT",
+  "order": "-created_at",
+  "fields": [
+   {
+    "name": "finding_id",
+    "label": "Finding",
+    "kind": "text",
+    "required": true,
+    "listed": true,
+    "write": true,
+    "edit": false,
+    "ref": "findings",
+    "max": 200
+   },
+   {
+    "name": "response",
+    "label": "Response",
+    "kind": "long",
+    "required": false,
+    "listed": true,
+    "write": true,
+    "edit": true,
+    "help": "What the applicant or intake answered or corrected"
+   },
+   {
+    "name": "resolved_at",
+    "label": "Resolved",
+    "kind": "time",
+    "required": false,
+    "listed": true,
+    "write": false,
+    "edit": false
+   }
+  ],
+  "actions": [
+   {
+    "name": "close",
+    "label": "Confirm the correction",
+    "letter": "M",
+    "states": [
+     "DRAFT"
+    ],
+    "help": "Closes the finding. Needs a response.",
+    "params": []
+   }
+  ]
+ },
+ "recommendations": {
+  "module": "rev",
+  "title": "Recommendations",
+  "purpose": "Bind the recommendation to the exact examined revision.",
+  "ui": "UI-REV-04",
+  "states": [
+   "DRAFT",
+   "FORWARDED"
+  ],
+  "creatable": true,
+  "patch": true,
+  "editable": [
+   "DRAFT"
+  ],
+  "initial": "DRAFT",
+  "order": "-created_at",
+  "fields": [
+   {
+    "name": "assignment_id",
+    "label": "Assignment",
+    "kind": "text",
+    "required": true,
+    "listed": true,
+    "write": true,
+    "edit": false,
+    "ref": "assignments",
+    "max": 200
+   },
+   {
+    "name": "outcome",
+    "label": "Recommendation",
+    "kind": "text",
+    "required": true,
+    "listed": true,
+    "write": true,
+    "edit": true,
+    "options": [
+     "APPROVE",
+     "REFUSE"
+    ],
+    "max": 20
+   },
+   {
+    "name": "rationale",
+    "label": "Rationale",
+    "kind": "long",
+    "required": true,
+    "listed": true,
+    "write": true,
+    "edit": true
+   },
+   {
+    "name": "revision_digest",
+    "label": "Digest (SHA-256)",
+    "kind": "text",
+    "required": false,
+    "listed": false,
+    "write": false,
+    "edit": false,
+    "max": 200
+   }
+  ],
+  "actions": [
+   {
+    "name": "forward",
+    "label": "Forward to the approver",
+    "letter": "M",
+    "states": [
+     "DRAFT"
+    ],
+    "help": "Ends your review of this revision and hands it to the approver.",
+    "params": []
+   }
+  ]
+ },
+ "decisions": {
+  "module": "rev",
+  "title": "Decisions",
+  "purpose": "Require an independent approver and a reason for refusal.",
+  "ui": "UI-REV-05",
+  "states": [
+   "DRAFT",
+   "APPROVED",
+   "REFUSED"
+  ],
+  "creatable": true,
+  "patch": false,
+  "editable": [
+   "DRAFT"
+  ],
+  "initial": "DRAFT",
+  "order": "-created_at",
+  "fields": [
+   {
+    "name": "recommendation_id",
+    "label": "Recommendation",
+    "kind": "text",
+    "required": true,
+    "listed": true,
+    "write": true,
+    "edit": true,
+    "ref": "recommendations",
+    "max": 200
+   },
+   {
+    "name": "user_id",
+    "label": "Approver",
+    "kind": "text",
+    "required": false,
+    "listed": true,
+    "write": false,
+    "edit": false,
+    "ref": "users",
+    "max": 200
+   },
+   {
+    "name": "outcome",
+    "label": "Decision",
+    "kind": "text",
+    "required": false,
+    "listed": true,
+    "write": false,
+    "edit": false,
+    "options": [
+     "APPROVED",
+     "REFUSED"
+    ],
+    "max": 200
+   },
+   {
+    "name": "reason",
+    "label": "Reason",
+    "kind": "long",
+    "required": false,
+    "listed": false,
+    "write": false,
+    "edit": false
+   }
+  ],
+  "actions": [
+   {
+    "name": "authorize",
+    "label": "Decide",
+    "letter": "A",
+    "states": [
+     "DRAFT"
+    ],
+    "help": "By an approver who neither submitted nor reviewed this case.",
+    "params": [
+     {
+      "name": "outcome",
+      "label": "Decision",
+      "kind": "text",
+      "required": true,
+      "listed": true,
+      "write": true,
+      "edit": true,
+      "options": [
+       "APPROVED",
+       "REFUSED"
+      ],
+      "max": 20
+     },
+     {
+      "name": "reason",
+      "label": "Reason",
+      "kind": "long",
+      "required": false,
+      "listed": true,
+      "write": true,
+      "edit": true,
+      "help": "Needed for a refusal and for a decision against the recommendation"
+     },
+     {
+      "name": "basis",
+      "label": "Basis for keeping the earlier policy",
+      "kind": "long",
+      "required": false,
+      "listed": true,
+      "write": true,
+      "edit": true,
+      "help": "Only when the policy changed after the submission"
+     }
+    ]
+   }
+  ]
+ },
+ "number-series": {
+  "module": "lic",
+  "title": "Number series",
+  "purpose": "Allocate numbers atomically within the approved series.",
+  "ui": "UI-LIC-01",
+  "states": [
+   "DRAFT",
+   "OPEN",
+   "CLOSED"
+  ],
+  "creatable": true,
+  "patch": true,
+  "editable": [
+   "DRAFT"
+  ],
+  "initial": "DRAFT",
+  "order": "-created_at",
+  "fields": [
+   {
+    "name": "operation_year_id",
+    "label": "Licence year",
+    "kind": "text",
+    "required": true,
+    "listed": true,
+    "write": true,
+    "edit": false,
+    "ref": "operation-years",
+    "max": 200
+   },
+   {
+    "name": "prefix",
+    "label": "Prefix",
+    "kind": "text",
+    "required": false,
+    "listed": true,
+    "write": true,
+    "edit": true,
+    "help": "Stands before every number, for example KH-. May stay empty",
+    "max": 30
+   },
+   {
+    "name": "last_value",
+    "label": "Last number given out",
+    "kind": "int",
+    "required": false,
+    "listed": true,
+    "write": true,
+    "edit": true,
+    "help": "0 for a new series, or the last number of the paper register",
+    "default": 0
+   },
+   {
+    "name": "jurisdiction_id",
+    "label": "Office",
+    "kind": "text",
+    "required": false,
+    "listed": false,
+    "write": false,
+    "edit": false,
+    "ref": "jurisdictions",
+    "max": 200
+   }
+  ],
+  "actions": [
+   {
+    "name": "open",
+    "label": "Approve and open",
+    "letter": "A",
+    "states": [
+     "DRAFT"
+    ],
+    "help": "From now on letters of this year take their numbers here.",
+    "params": []
+   },
+   {
+    "name": "reserve",
+    "label": "Reserve a number",
+    "letter": "M",
+    "states": [
+     "OPEN"
+    ],
+    "help": "Only for a number that is used outside this system. It is never given out again.",
+    "params": [
+     {
+      "name": "reason",
+      "label": "Reason",
+      "kind": "long",
+      "required": true,
+      "listed": true,
+      "write": true,
+      "edit": true
+     }
+    ]
+   },
+   {
+    "name": "close",
+    "label": "Close",
+    "letter": "M",
+    "states": [
+     "OPEN"
+    ],
+    "help": "No more letters from this series.",
+    "params": []
+   }
+  ]
+ },
+ "letters": {
+  "module": "lic",
+  "title": "Letters",
+  "purpose": "Issue once per approved decision and retain the original letter number on retry.",
+  "ui": "UI-LIC-02",
+  "states": [
+   "PENDING",
+   "ISSUED",
+   "SUPERSEDED",
+   "VOIDED",
+   "IMPORTED",
+   "VERIFIED"
+  ],
+  "creatable": true,
+  "patch": true,
+  "editable": [
+   "PENDING"
+  ],
+  "initial": "PENDING",
+  "order": "-created_at",
+  "fields": [
+   {
+    "name": "letter_no",
+    "label": "Letter no.",
+    "kind": "text",
+    "required": false,
+    "listed": true,
+    "write": false,
+    "edit": false,
+    "max": 200
+   },
+   {
+    "name": "customer_id",
+    "label": "Applicant",
+    "kind": "text",
+    "required": false,
+    "listed": true,
+    "write": false,
+    "edit": false,
+    "ref": "customers",
+    "max": 200
+   },
+   {
+    "name": "store_id",
+    "label": "Store",
+    "kind": "text",
+    "required": false,
+    "listed": true,
+    "write": false,
+    "edit": false,
+    "ref": "stores",
+    "max": 200
+   },
+   {
+    "name": "operation_year_id",
+    "label": "Licence year",
+    "kind": "text",
+    "required": false,
+    "listed": true,
+    "write": false,
+    "edit": false,
+    "ref": "operation-years",
+    "max": 200
+   },
+   {
+    "name": "civil_date",
+    "label": "Issued on",
+    "kind": "day",
+    "required": false,
+    "listed": true,
+    "write": false,
+    "edit": false
+   },
+   {
+    "name": "decision_id",
+    "label": "Decision",
+    "kind": "text",
+    "required": true,
+    "listed": false,
+    "write": true,
+    "edit": false,
+    "ref": "decisions",
+    "max": 200
+   },
+   {
+    "name": "date_en",
+    "label": "Date (English)",
+    "kind": "text",
+    "required": false,
+    "listed": false,
+    "write": false,
+    "edit": false,
+    "max": 200
+   },
+   {
+    "name": "date_kh",
+    "label": "Date (Khmer)",
+    "kind": "text",
+    "required": false,
+    "listed": false,
+    "write": false,
+    "edit": false,
+    "max": 200
+   },
+   {
+    "name": "description_en",
+    "label": "Description of the premises (English)",
+    "kind": "long",
+    "required": false,
+    "listed": false,
+    "write": true,
+    "edit": true
+   },
+   {
+    "name": "description_kh",
+    "label": "Description of the premises (Khmer)",
+    "kind": "long",
+    "required": false,
+    "listed": false,
+    "write": true,
+    "edit": true
+   },
+   {
+    "name": "source_status",
+    "label": "Status in the old database",
+    "kind": "text",
+    "required": false,
+    "listed": false,
+    "write": false,
+    "edit": false,
+    "max": 200
+   }
+  ],
+  "actions": [
+   {
+    "name": "issue",
+    "label": "Issue",
+    "letter": "M",
+    "states": [
+     "PENDING"
+    ],
+    "help": "Takes the next number, sets the date of today and seals the contents. This cannot be undone, only voided.",
+    "params": [
+     {
+      "name": "basis",
+      "label": "Basis for keeping the earlier policy",
+      "kind": "long",
+      "required": false,
+      "listed": true,
+      "write": true,
+      "edit": true,
+      "help": "Only when the policy changed after the submission"
+     }
+    ]
+   },
+   {
+    "name": "verify",
+    "label": "Verify",
+    "letter": "M",
+    "states": [
+     "IMPORTED"
+    ],
+    "help": "For a letter of the old database. A renewal accepts only verified letters.",
+    "params": [
+     {
+      "name": "source_ref",
+      "label": "Compared with",
+      "kind": "text",
+      "required": true,
+      "listed": true,
+      "write": true,
+      "edit": true,
+      "help": "Page of the paper register, or the paper letter",
+      "max": 200
+     }
+    ]
+   }
+  ]
+ },
+ "letter-snapshots": {
+  "module": "lic",
+  "title": "Letter snapshots",
+  "purpose": "Freeze names, premises, dates and both descriptions together.",
+  "ui": "UI-LIC-03",
+  "states": [
+   "DRAFT",
+   "SEALED",
+   "LEGACY"
+  ],
+  "creatable": true,
+  "patch": false,
+  "editable": [
+   "DRAFT"
+  ],
+  "initial": "DRAFT",
+  "order": "-created_at",
+  "fields": [
+   {
+    "name": "letter_id",
+    "label": "Letter",
+    "kind": "text",
+    "required": true,
+    "listed": true,
+    "write": true,
+    "edit": true,
+    "ref": "letters",
+    "max": 200
+   },
+   {
+    "name": "case_policy_id",
+    "label": "Case policy",
+    "kind": "text",
+    "required": false,
+    "listed": false,
+    "write": false,
+    "edit": false,
+    "ref": "case-policies",
+    "max": 200
+   },
+   {
+    "name": "digest",
+    "label": "Digest (SHA-256)",
+    "kind": "text",
+    "required": true,
+    "listed": true,
+    "write": false,
+    "edit": false,
+    "max": 200
+   }
+  ],
+  "actions": [
+   {
+    "name": "seal",
+    "label": "Seal",
+    "letter": "M",
+    "states": [
+     "DRAFT",
+     "LEGACY"
+    ],
+    "help": "New letters are sealed when they are issued. Use this for a verified letter of the old database.",
+    "params": []
+   }
+  ]
+ },
+ "voids": {
+  "module": "lic",
+  "title": "Voids",
+  "purpose": "Retain a cancelled number with its explanation and prohibit reuse.",
+  "ui": "UI-LIC-04",
+  "states": [
+   "DRAFT",
+   "CONFIRMED"
+  ],
+  "creatable": true,
+  "patch": true,
+  "editable": [
+   "DRAFT"
+  ],
+  "initial": "DRAFT",
+  "order": "-created_at",
+  "fields": [
+   {
+    "name": "letter_id",
+    "label": "Letter",
+    "kind": "text",
+    "required": true,
+    "listed": true,
+    "write": true,
+    "edit": false,
+    "ref": "letters",
+    "max": 200
+   },
+   {
+    "name": "reason",
+    "label": "Reason",
+    "kind": "long",
+    "required": true,
+    "listed": true,
+    "write": true,
+    "edit": true
+   },
+   {
+    "name": "authorized_by",
+    "label": "Authorised by",
+    "kind": "text",
+    "required": true,
+    "listed": true,
+    "write": true,
+    "edit": true,
+    "help": "Office or order that cancels the licence, such as Director, order 12/2027",
+    "max": 200
+   }
+  ],
+  "actions": [
+   {
+    "name": "confirm",
+    "label": "Confirm the void",
+    "letter": "M",
+    "states": [
+     "DRAFT"
+    ],
+    "help": "The licence is cancelled. Its number stays in the register and is never used again.",
+    "params": []
+   }
+  ]
+ },
+ "replacements": {
+  "module": "lic",
+  "title": "Replacements",
+  "purpose": "Retain both letters when correcting a printed certificate.",
+  "ui": "UI-LIC-05",
+  "states": [
+   "DRAFT",
+   "LINKED"
+  ],
+  "creatable": true,
+  "patch": true,
+  "editable": [
+   "DRAFT"
+  ],
+  "initial": "DRAFT",
+  "order": "-created_at",
+  "fields": [
+   {
+    "name": "letter_id",
+    "label": "Letter",
+    "kind": "text",
+    "required": true,
+    "listed": true,
+    "write": true,
+    "edit": false,
+    "ref": "letters",
+    "max": 200
+   },
+   {
+    "name": "successor_ref",
+    "label": "New letter",
+    "kind": "text",
+    "required": false,
+    "listed": true,
+    "write": false,
+    "edit": false,
+    "ref": "letters",
+    "max": 200
+   },
+   {
+    "name": "reason",
+    "label": "Reason",
+    "kind": "long",
+    "required": true,
+    "listed": true,
+    "write": true,
+    "edit": true,
+    "help": "What was wrong on the printed certificate"
+   }
+  ],
+  "actions": [
+   {
+    "name": "link",
+    "label": "Issue the corrected letter",
+    "letter": "M",
+    "states": [
+     "DRAFT"
+    ],
+    "help": "First let intake correct and check the records. Makes a new letter with a new number from them; the old one stays as superseded.",
+    "params": [
+     {
+      "name": "description_en",
+      "label": "Description of the premises (English)",
+      "kind": "long",
+      "required": false,
+      "listed": true,
+      "write": true,
+      "edit": true,
+      "help": "Empty: the confirmed address"
+     },
+     {
+      "name": "description_kh",
+      "label": "Description of the premises (Khmer)",
+      "kind": "long",
+      "required": false,
+      "listed": true,
+      "write": true,
+      "edit": true,
+      "help": "Empty: the confirmed address"
+     }
+    ]
+   }
+  ]
+ },
+ "renewals": {
+  "module": "ren",
+  "title": "Renewals",
+  "purpose": "Resolve the prior number to a single verified predecessor.",
+  "ui": "UI-REN-01",
+  "states": [
+   "DRAFT",
+   "LINKED",
+   "CHECKED",
+   "SUBMITTED",
+   "COMPLETED",
+   "REFUSED"
+  ],
+  "creatable": true,
+  "patch": true,
+  "editable": [
+   "DRAFT",
+   "LINKED",
+   "CHECKED"
+  ],
+  "initial": "DRAFT",
+  "order": "-created_at",
+  "fields": [
+   {
+    "name": "application_id",
+    "label": "Application",
+    "kind": "text",
+    "required": true,
+    "listed": true,
+    "write": true,
+    "edit": false,
+    "ref": "applications",
+    "max": 200
+   },
+   {
+    "name": "old_letter_no",
+    "label": "Letter no. of the year before",
+    "kind": "text",
+    "required": true,
+    "listed": true,
+    "write": true,
+    "edit": true,
+    "help": "Exactly as on the old letter",
+    "max": 60
+   },
+   {
+    "name": "letter_id",
+    "label": "Predecessor",
+    "kind": "text",
+    "required": false,
+    "listed": true,
+    "write": false,
+    "edit": false,
+    "ref": "letters",
+    "max": 200
+   }
+  ],
+  "actions": [
+   {
+    "name": "link",
+    "label": "Find the old letter",
+    "letter": "M",
+    "states": [
+     "DRAFT",
+     "LINKED",
+     "CHECKED"
+    ],
+    "help": "Looks for the one valid letter with this number and compares the premises.",
+    "params": [
+     {
+      "name": "letter_id",
+      "label": "Predecessor",
+      "kind": "text",
+      "required": false,
+      "listed": true,
+      "write": true,
+      "edit": true,
+      "ref": "letters",
+      "help": "Only when several letters have this number",
+      "max": 200
+     }
+    ]
+   }
+  ]
+ },
+ "eligibility": {
+  "module": "ren",
+  "title": "Eligibility",
+  "purpose": "Compare predecessor owner and store before renewal.",
+  "ui": "UI-REN-02",
+  "states": [
+   "DRAFT",
+   "CHECKED"
+  ],
+  "creatable": true,
+  "patch": true,
+  "editable": [],
+  "initial": "DRAFT",
+  "order": "-created_at",
+  "fields": [
+   {
+    "name": "renewal_id",
+    "label": "Renewal",
+    "kind": "text",
+    "required": true,
+    "listed": true,
+    "write": true,
+    "edit": false,
+    "ref": "renewals",
+    "max": 200
+   },
+   {
+    "name": "result",
+    "label": "Result",
+    "kind": "text",
+    "required": false,
+    "listed": true,
+    "write": false,
+    "edit": false,
+    "options": [
+     "ELIGIBLE",
+     "REVIEW"
+    ],
+    "max": 200
+   },
+   {
+    "name": "differences",
+    "label": "Differences",
+    "kind": "tags",
+    "required": false,
+    "listed": true,
+    "write": false,
+    "edit": false
+   },
+   {
+    "name": "checked_at",
+    "label": "Checked",
+    "kind": "time",
+    "required": false,
+    "listed": true,
+    "write": false,
+    "edit": false
+   }
+  ],
+  "actions": [
+   {
+    "name": "check",
+    "label": "Check owner and store",
+    "letter": "M",
+    "states": [
+     "DRAFT",
+     "CHECKED"
+    ],
+    "help": "Another owner or store sends the case to the reviewer with a finding.",
+    "params": []
+   }
+  ]
+ },
+ "year-links": {
+  "module": "ren",
+  "title": "Year links",
+  "purpose": "Require the target year to follow the predecessor year chronologically.",
+  "ui": "UI-REN-03",
+  "states": [
+   "DRAFT",
+   "VALIDATED"
+  ],
+  "creatable": true,
+  "patch": true,
+  "editable": [],
+  "initial": "DRAFT",
+  "order": "-created_at",
+  "fields": [
+   {
+    "name": "renewal_id",
+    "label": "Renewal",
+    "kind": "text",
+    "required": true,
+    "listed": true,
+    "write": true,
+    "edit": false,
+    "ref": "renewals",
+    "max": 200
+   },
+   {
+    "name": "previous_year",
+    "label": "Year of the old letter",
+    "kind": "text",
+    "required": false,
+    "listed": true,
+    "write": false,
+    "edit": false,
+    "max": 200
+   },
+   {
+    "name": "operation_year_id",
+    "label": "New licence year",
+    "kind": "text",
+    "required": false,
+    "listed": true,
+    "write": false,
+    "edit": false,
+    "ref": "operation-years",
+    "max": 200
+   }
+  ],
+  "actions": [
+   {
+    "name": "validate",
+    "label": "Validate",
+    "letter": "M",
+    "states": [
+     "DRAFT",
+     "VALIDATED"
+    ],
+    "help": "The new year must be later than the year of the old letter.",
+    "params": []
+   }
+  ]
+ },
+ "renewal-diffs": {
+  "module": "ren",
+  "title": "Renewal differences",
+  "purpose": "Highlight every changed bilingual premises field before submission.",
+  "ui": "UI-REN-04",
+  "states": [
+   "DRAFT",
+   "ACKNOWLEDGED"
+  ],
+  "creatable": true,
+  "patch": true,
+  "editable": [],
+  "initial": "DRAFT",
+  "order": "-created_at",
+  "fields": [
+   {
+    "name": "renewal_id",
+    "label": "Renewal",
+    "kind": "text",
+    "required": true,
+    "listed": true,
+    "write": true,
+    "edit": false,
+    "ref": "renewals",
+    "max": 200
+   },
+   {
+    "name": "field_name",
+    "label": "Field",
+    "kind": "text",
+    "required": true,
+    "listed": true,
+    "write": true,
+    "edit": true,
+    "options": [
+     "trading_name",
+     "store_no_en",
+     "store_no_kh",
+     "description_en",
+     "description_kh"
+    ],
+    "max": 40
+   },
+   {
+    "name": "prior_value",
+    "label": "On the old letter",
+    "kind": "long",
+    "required": false,
+    "listed": true,
+    "write": false,
+    "edit": false
+   },
+   {
+    "name": "proposed_value",
+    "label": "In the application",
+    "kind": "long",
+    "required": false,
+    "listed": true,
+    "write": false,
+    "edit": false
+   }
+  ],
+  "actions": [
+   {
+    "name": "acknowledge",
+    "label": "Acknowledge",
+    "letter": "M",
+    "states": [
+     "DRAFT"
+    ],
+    "help": "The applicant has confirmed that this change is meant.",
+    "params": []
+   }
+  ]
+ },
+ "successions": {
+  "module": "ren",
+  "title": "Successions",
+  "purpose": "Preserve prior coverage until the successor is issued.",
+  "ui": "UI-REN-05",
+  "states": [
+   "DRAFT",
+   "COMPLETED"
+  ],
+  "creatable": true,
+  "patch": true,
+  "editable": [],
+  "initial": "DRAFT",
+  "order": "effective_on",
+  "fields": [
+   {
+    "name": "renewal_id",
+    "label": "Renewal",
+    "kind": "text",
+    "required": true,
+    "listed": true,
+    "write": true,
+    "edit": false,
+    "ref": "renewals",
+    "max": 200
+   },
+   {
+    "name": "letter_id",
+    "label": "New letter",
+    "kind": "text",
+    "required": false,
+    "listed": true,
+    "write": false,
+    "edit": false,
+    "ref": "letters",
+    "max": 200
+   },
+   {
+    "name": "effective_on",
+    "label": "Valid from",
+    "kind": "day",
+    "required": false,
+    "listed": true,
+    "write": false,
+    "edit": false
+   }
+  ],
+  "actions": [
+   {
+    "name": "complete",
+    "label": "Complete",
+    "letter": "M",
+    "states": [
+     "DRAFT"
+    ],
+    "help": "From the first day of the new licence the old letter counts as superseded.",
+    "params": []
+   }
+  ]
+ },
  "locale-packs": {
   "module": "loc",
   "title": "Locale packs",

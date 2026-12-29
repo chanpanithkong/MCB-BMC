@@ -13,7 +13,7 @@ from app.core.database import Base
 # table -> state of phase 1 -> state of the module that now owns the table
 STATES = {
     "customers": {"VERIFIED": "CHECKED"}, "identities": {"VERIFIED": "MATCHED"}, "addresses": {"VERIFIED": "CONFIRMED"},
-    "companies": {"ACTIVE": "VERIFIED"}, "stores": {"ACTIVE": "CHECKED"},
+    "companies": {"ACTIVE": "VERIFIED"}, "stores": {"ACTIVE": "CHECKED"}, "letters": {"LEGACY": "IMPORTED"},
 }
 
 
@@ -31,11 +31,13 @@ def _literal(value: Any) -> str:
 
 
 def upgrade(conn: Connection) -> list[str]:
-    """Call it before create_all, which makes whole tables but never touches one that is there."""
+    """Does nothing on an empty database; create_all then makes everything."""
     seen, done = inspect(conn), []
     present, quote = set(seen.get_table_names()), conn.dialect.identifier_preparer.quote
     if conn.dialect.name == "postgresql" and "operation_years" in present:
         conn.execute(text("alter table operation_years drop constraint if exists uq_operation_year"))
+    if present:       # whole new tables first, because new columns may point at them
+        Base.metadata.create_all(conn)
     for table in Base.metadata.sorted_tables:
         if table.name not in present:
             continue
@@ -59,6 +61,7 @@ def upgrade(conn: Connection) -> list[str]:
             if index.name not in there:
                 index.create(conn)
                 done.append(str(index.name))
+        state = "status" if table.name == "letters" else "state"
         for old, new in STATES.get(table.name, {}).items():
-            conn.execute(text(f"update {quote(table.name)} set state = :new where state = :old"), {"new": new, "old": old})
+            conn.execute(text(f"update {quote(table.name)} set {state} = :new where {state} = :old"), {"new": new, "old": old})
     return done

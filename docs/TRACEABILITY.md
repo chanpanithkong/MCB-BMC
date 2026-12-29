@@ -55,36 +55,36 @@ Update this file as each requirement is implemented. `O` (optional) requirements
 | FR-048 | M | M05 | Inspect evidence | API-APP-016, API-APP-018 | UI-APP-04 | AC-048 AT-048 | done | test_foundation.py (every list) |
 | FR-049 | M | M05 | Freeze submissions | API-APP-024 | UI-APP-05 | AC-049 AT-049 ; TS-025 | done | test_intake.py; No PATCH; a correction makes the next revision |
 | FR-050 | M | M05 | Inspect submissions | API-APP-021, API-APP-023 | UI-APP-05 | AC-050 AT-050 | done | test_foundation.py (every list) |
-| FR-051 | M | M06 | Claim assignments | API-REV-005 | UI-REV-01 | AC-051 AT-051 ; TS-026 | todo | |
-| FR-052 | M | M06 | Inspect assignments | API-REV-001, API-REV-003 | UI-REV-01 | AC-052 AT-052 | todo | |
-| FR-053 | M | M06 | Raise findings | API-REV-010 | UI-REV-02 | AC-053 AT-053 ; TS-027 | todo | |
-| FR-054 | M | M06 | Inspect findings | API-REV-006, API-REV-008 | UI-REV-02 | AC-054 AT-054 | todo | |
-| FR-055 | M | M06 | Close corrections | API-REV-015 | UI-REV-03 | AC-055 AT-055 ; TS-028 | todo | |
-| FR-056 | M | M06 | Inspect corrections | API-REV-011, API-REV-013 | UI-REV-03 | AC-056 AT-056 | todo | |
-| FR-057 | M | M06 | Forward recommendations | API-REV-020 | UI-REV-04 | AC-057 AT-057 ; TS-029 | todo | |
-| FR-058 | M | M06 | Inspect recommendations | API-REV-016, API-REV-018 | UI-REV-04 | AC-058 AT-058 | todo | |
-| FR-059 | M | M06 | Authorize decisions | API-REV-024 | UI-REV-05 | AC-059 AT-059 ; TS-030 | todo | |
-| FR-060 | M | M06 | Inspect decisions | API-REV-021, API-REV-023 | UI-REV-05 | AC-060 AT-060 | todo | |
-| FR-061 | M | M07 | Reserve number series | API-LIC-005 | UI-LIC-01 | AC-061 AT-061 ; TS-031 | todo | |
-| FR-062 | M | M07 | Inspect number series | API-LIC-001, API-LIC-003 | UI-LIC-01 | AC-062 AT-062 | todo | |
-| FR-063 | M | M07 | Issue letters | API-LIC-010 | UI-LIC-02 | AC-063 AT-063 ; TS-032 | todo | |
-| FR-064 | M | M07 | Inspect letters | API-LIC-006, API-LIC-008 | UI-LIC-02 | AC-064 AT-064 | todo | |
-| FR-065 | M | M07 | Seal letter snapshots | API-LIC-014 | UI-LIC-03 | AC-065 AT-065 ; TS-033 | todo | |
-| FR-066 | M | M07 | Inspect letter snapshots | API-LIC-011, API-LIC-013 | UI-LIC-03 | AC-066 AT-066 | todo | |
-| FR-067 | M | M07 | Confirm voids | API-LIC-019 | UI-LIC-04 | AC-067 AT-067 ; TS-034 | todo | |
-| FR-068 | M | M07 | Inspect voids | API-LIC-015, API-LIC-017 | UI-LIC-04 | AC-068 AT-068 | todo | |
-| FR-069 | M | M07 | Link replacements | API-LIC-024 | UI-LIC-05 | AC-069 AT-069 ; TS-035 | todo | |
-| FR-070 | M | M07 | Inspect replacements | API-LIC-020, API-LIC-022 | UI-LIC-05 | AC-070 AT-070 | todo | |
-| FR-071 | M | M08 | Link renewals | API-REN-005 | UI-REN-01 | AC-071 AT-071 ; TS-036 | todo | |
-| FR-072 | M | M08 | Inspect renewals | API-REN-001, API-REN-003 | UI-REN-01 | AC-072 AT-072 | todo | |
-| FR-073 | M | M08 | Check eligibility | API-REN-010 | UI-REN-02 | AC-073 AT-073 ; TS-037 | todo | |
-| FR-074 | M | M08 | Inspect eligibility | API-REN-006, API-REN-008 | UI-REN-02 | AC-074 AT-074 | todo | |
-| FR-075 | M | M08 | Validate year links | API-REN-015 | UI-REN-03 | AC-075 AT-075 ; TS-038 | todo | |
-| FR-076 | M | M08 | Inspect year links | API-REN-011, API-REN-013 | UI-REN-03 | AC-076 AT-076 | todo | |
-| FR-077 | M | M08 | Acknowledge renewal diffs | API-REN-020 | UI-REN-04 | AC-077 AT-077 ; TS-039 | todo | |
-| FR-078 | M | M08 | Inspect renewal diffs | API-REN-016, API-REN-018 | UI-REN-04 | AC-078 AT-078 | todo | |
-| FR-079 | M | M08 | Complete successions | API-REN-025 | UI-REN-05 | AC-079 AT-079 ; TS-040 | todo | |
-| FR-080 | M | M08 | Inspect successions | API-REN-021, API-REN-023 | UI-REN-05 | AC-080 AT-080 | todo | |
+| FR-051 | M | M06 | Claim assignments | API-REV-005 | UI-REV-01 | AC-051 AT-051 ; TS-026 | done | test_review.py ac051 (at the same moment on PostgreSQL) |
+| FR-052 | M | M06 | Inspect assignments | API-REV-001, API-REV-003 | UI-REV-01 | AC-052 AT-052 | done | test_foundation.py (every list) |
+| FR-053 | M | M06 | Raise findings | API-REV-010 | UI-REV-02 | AC-053 AT-053 ; TS-027 | done | test_review.py ac053_ac055 |
+| FR-054 | M | M06 | Inspect findings | API-REV-006, API-REV-008 | UI-REV-02 | AC-054 AT-054 | done | test_foundation.py (every list) |
+| FR-055 | M | M06 | Close corrections | API-REV-015 | UI-REV-03 | AC-055 AT-055 ; TS-028 | done | test_review.py ac053_ac055 |
+| FR-056 | M | M06 | Inspect corrections | API-REV-011, API-REV-013 | UI-REV-03 | AC-056 AT-056 | done | test_foundation.py (every list) |
+| FR-057 | M | M06 | Forward recommendations | API-REV-020 | UI-REV-04 | AC-057 AT-057 ; TS-029 | done | test_review.py ac057 |
+| FR-058 | M | M06 | Inspect recommendations | API-REV-016, API-REV-018 | UI-REV-04 | AC-058 AT-058 | done | test_foundation.py (every list) |
+| FR-059 | M | M06 | Authorize decisions | API-REV-024 | UI-REV-05 | AC-059 AT-059 ; TS-030 | done | test_review.py ac059, SEC-30 |
+| FR-060 | M | M06 | Inspect decisions | API-REV-021, API-REV-023 | UI-REV-05 | AC-060 AT-060 | done | test_foundation.py (every list) |
+| FR-061 | M | M07 | Reserve number series | API-LIC-005 | UI-LIC-01 | AC-061 AT-061 ; TS-031 | done | test_letters.py ac061 (at the same moment on PostgreSQL) |
+| FR-062 | M | M07 | Inspect number series | API-LIC-001, API-LIC-003 | UI-LIC-01 | AC-062 AT-062 | done | test_foundation.py (every list) |
+| FR-063 | M | M07 | Issue letters | API-LIC-010 | UI-LIC-02 | AC-063 AT-063 ; TS-032 | done | test_letters.py ac063 |
+| FR-064 | M | M07 | Inspect letters | API-LIC-006, API-LIC-008 | UI-LIC-02 | AC-064 AT-064 | done | test_foundation.py (every list) |
+| FR-065 | M | M07 | Seal letter snapshots | API-LIC-014 | UI-LIC-03 | AC-065 AT-065 ; TS-033 | done | test_letters.py ac065 |
+| FR-066 | M | M07 | Inspect letter snapshots | API-LIC-011, API-LIC-013 | UI-LIC-03 | AC-066 AT-066 | done | test_foundation.py (every list) |
+| FR-067 | M | M07 | Confirm voids | API-LIC-019 | UI-LIC-04 | AC-067 AT-067 ; TS-034 | done | test_letters.py ac067 |
+| FR-068 | M | M07 | Inspect voids | API-LIC-015, API-LIC-017 | UI-LIC-04 | AC-068 AT-068 | done | test_foundation.py (every list) |
+| FR-069 | M | M07 | Link replacements | API-LIC-024 | UI-LIC-05 | AC-069 AT-069 ; TS-035 | done | test_letters.py ac069 |
+| FR-070 | M | M07 | Inspect replacements | API-LIC-020, API-LIC-022 | UI-LIC-05 | AC-070 AT-070 | done | test_foundation.py (every list) |
+| FR-071 | M | M08 | Link renewals | API-REN-005 | UI-REN-01 | AC-071 AT-071 ; TS-036 | done | test_renewals.py ac071 |
+| FR-072 | M | M08 | Inspect renewals | API-REN-001, API-REN-003 | UI-REN-01 | AC-072 AT-072 | done | test_foundation.py (every list) |
+| FR-073 | M | M08 | Check eligibility | API-REN-010 | UI-REN-02 | AC-073 AT-073 ; TS-037 | done | test_renewals.py ac073 |
+| FR-074 | M | M08 | Inspect eligibility | API-REN-006, API-REN-008 | UI-REN-02 | AC-074 AT-074 | done | test_foundation.py (every list) |
+| FR-075 | M | M08 | Validate year links | API-REN-015 | UI-REN-03 | AC-075 AT-075 ; TS-038 | done | test_renewals.py ac075 |
+| FR-076 | M | M08 | Inspect year links | API-REN-011, API-REN-013 | UI-REN-03 | AC-076 AT-076 | done | test_foundation.py (every list) |
+| FR-077 | M | M08 | Acknowledge renewal diffs | API-REN-020 | UI-REN-04 | AC-077 AT-077 ; TS-039 | done | test_renewals.py ac077 |
+| FR-078 | M | M08 | Inspect renewal diffs | API-REN-016, API-REN-018 | UI-REN-04 | AC-078 AT-078 | done | test_foundation.py (every list) |
+| FR-079 | M | M08 | Complete successions | API-REN-025 | UI-REN-05 | AC-079 AT-079 ; TS-040 | done | test_renewals.py ac079 |
+| FR-080 | M | M08 | Inspect successions | API-REN-021, API-REN-023 | UI-REN-05 | AC-080 AT-080 | done | test_foundation.py (every list) |
 | FR-081 | M | M09 | Publish templates | API-DOC-005 | UI-DOC-01 | AC-081 AT-081 ; TS-041 | todo | |
 | FR-082 | M | M09 | Inspect templates | API-DOC-001, API-DOC-003 | UI-DOC-01 | AC-082 AT-082 | todo | |
 | FR-083 | M | M09 | Render certificates | API-DOC-010 | UI-DOC-02 | AC-083 AT-083 ; TS-042 | todo | |
@@ -170,3 +170,17 @@ Update this file as each requirement is implemented. `O` (optional) requirements
 - **Districts (SEC-29):** a grant for a district or territory limits stores, their addresses, relocations and inspections, applications, evidence, submissions and case policies. Applicants and companies belong to the whole authority, because one person can have stores in several districts.
 - **Old states:** phase 1 loaded records with VERIFIED or ACTIVE where the SRS says CHECKED, MATCHED or CONFIRMED. `app.prepare_db` renames them and adds the new columns.
 - **For phase 3:** `submissions.submitted_by` is kept so that nobody reviews their own submission (SEC-30).
+
+## Notes on phase 3
+- **The approver has no right to create a decision** (role matrix: `rev` VA). Forwarding a recommendation therefore makes the open decision, and an approval makes the letter that waits for its number.
+- **Every submitted revision goes on the review list by itself**, due after 10 business days (the SRS names no period). Applications submitted under phase 2 are added by housekeeping within a minute.
+- **SEC-30:** nobody decides a case of which they submitted, created or reviewed any revision; the answer is 403 `SELF_APPROVAL`.
+- **Findings** belong to the whole case. A mandatory finding of revision 1 still blocks revision 2 until its correction is confirmed.
+- **Issue** checks the policy of today, the address, the place, the writer and the number series, then gives the number and seals the contents in one transaction. When anything fails, no number is used. A repeated request returns the first number.
+- **Reserve a number** is for numbers used outside the program; issuing does not need it.
+- **Replacement (FR-069):** a corrected letter is a new letter with a new number. The wrong one stays as SUPERSEDED.
+- **Renewal, another owner or store (BR-REN-02):** allowed, but the reviewer gets a mandatory finding.
+- **Renewal year (BR-REN-03):** the new year has to be later. A gap of more than one year is allowed and shown.
+- **Succession (FR-079):** the old letter stays valid until the first day of the new licence year, also when the new letter is issued earlier. A verified letter of the old database keeps the state VERIFIED (SRS 16.3).
+- **Imported letters** have the state IMPORTED (phase 1 wrote LEGACY; the update renames it). An approver verifies them against the paper register before a renewal can start from them.
+- **Not in phase 3:** printing the letter and the print history (NFR-38) belong to M09.

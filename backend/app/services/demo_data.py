@@ -15,14 +15,20 @@ from app.models.base import utc_now
 from app.models.geography import Commune, District, GeoChange, Province, Village
 from app.models.jurisdiction import CasePolicy, Jurisdiction, LicenceClass, PolicyVersion, Territory
 from app.models.languages import CurrencyRule, FormatProfile, LocalePack, NameForm, TemplateReview
-from app.models.licensing import Address, Alias, Application, Company, Customer, DuplicateCase, Evidence, Identity, Letter, LetterSnapshot, NumberSeries, OperationYear, Requirement, SiteAddress, SiteChange, SiteCheck, Store, Submission, Template
+from app.models.licensing import (
+    Address, Alias, Application, Assignment, Company, Correction, Customer, Decision, DuplicateCase, Eligibility, Evidence, Finding, Identity, Letter, LetterSnapshot, NumberSeries, OperationYear, Recommendation, Renewal,
+    RenewalDiff, Replacement, Requirement, SiteAddress, SiteChange, SiteCheck, Store, Submission, Succession, Template, Void, YearLink,
+)
 from app.models.migration import Batch, Crosswalk, MigrationException, Reconciliation, SourceRow
 from app.models.operations import FederatedIdentity, IdentityProvider, IncidentRecord, ProvisioningEvent, RecoveryRun, ServiceSite
 from app.models.oversight import AccessReview, Disposal, Hold, RetentionRule
 from app.models.privacy import DataPolicy, Disclosure, DocumentAmendment, ErasureJob, PrivacyCase, ResidencyRule
+from app.resources.intake import seal
 from app.services import attachments
 from app.services.storage_service import store_object
+from app.resources.letters import USUAL
 from app.services.common import emit_event
+from app.services.policy import format_civil
 
 PLACES = [("001", "ភ្នំពេញ", "Phnom Penh", [
     ("0101", "ចំការមន", "Chamkar Mon", [("010101", "ទន្លេបាសាក់", "Tonle Basak", [("01010101", "ភូមិ ១", "Phum 1"), ("01010102", "ភូមិ ២", "Phum 2")]), ("010102", "បឹងកេងកងទី១", "Boeng Keng Kang Ti Muoy", [("01010201", "ភូមិ ១", "Phum 1")])]),
@@ -92,6 +98,8 @@ async def seed_demo_data(tenant_id: uuid.UUID) -> None:
         this_year = await add(OperationYear(jurisdiction_id=office.id, year_value=str(year), opens_on=date(year, 1, 1), closes_on=date(year, 12, 31), state="OPEN", created_by=people["intake"]))
         next_year = await add(OperationYear(jurisdiction_id=office.id, year_value=str(year + 1), opens_on=min(date(year, 10, 1), today - timedelta(days=30)), closes_on=date(year + 1, 3, 31), state="OPEN", created_by=people["intake"]))
         old_year = await add(OperationYear(jurisdiction_id=office.id, year_value=str(year - 2), opens_on=date(year - 2, 1, 1), closes_on=date(year - 2, 12, 31), state="CLOSED"))
+        last_year = await add(OperationYear(jurisdiction_id=office.id, year_value=str(year - 1), opens_on=date(year - 1, 1, 1), closes_on=date(year - 1, 12, 31), state="CLOSED"))
+        await add(NumberSeries(jurisdiction_id=office.id, operation_year_id=next_year.id, prefix="", last_value=0, state="OPEN", created_by=people["approver"]))
         series = await add(NumberSeries(jurisdiction_id=office.id, operation_year_id=this_year.id, prefix="", last_value=114, state="OPEN"))
 
         clerk = people["intake"]
@@ -110,15 +118,31 @@ async def seed_demo_data(tenant_id: uuid.UUID) -> None:
         keo, lotus = await holder("កែវ", "វិជ្ជា", "Keo", "Vichea", "Lotus  Exchange", "007", "01020101", "Stall 007, No. 128, Street 271, Phnom Penh", "តូបលេខ ០០៧ ផ្ទះលេខ ១២៨ ផ្លូវ ២៧១ រាជធានីភ្នំពេញ")
         former, closed = await holder("លី", "សុផល", "Ly", "Sophal", "Riverside Exchange", "021", "01010101", "Stall 021, Sisowath Quay, Phnom Penh", "តូបលេខ ០២១ មាត់ទន្លេ រាជធានីភ្នំពេញ", phone="015 222 333")
 
-        async def letter(number, customer, store, period, issued):
-            row = await add(Letter(letter_no=number, customer_id=customer.id, store_id=store.id, operation_year_id=period.id, series_id=series.id if period is this_year else None, issued_at=issued, civil_date=issued.date(), state="ISSUED"))
-            sealed = {"letter_no": number, "name_en": f"{customer.family_en} {customer.given_en}", "store": store.store_no_en, "civil_date": str(issued.date())}
-            return row, await add(LetterSnapshot(letter_id=row.id, payload_json=sealed, digest=hashlib.sha256(json.dumps(sealed, sort_keys=True).encode()).hexdigest(), state="SEALED"))
+        golden, star = await holder("ចាន់", "ដារ៉ា", "Chan", "Dara", "Golden Star Exchange", "015", "01020101", "Stall 015, Street 271, Phnom Penh", "តូបលេខ ០១៥ ផ្លូវ ២៧១ រាជធានីភ្នំពេញ", phone="016 111 222")
+        lim, mekong = await holder("លឹម", "ស្រីនាង", "Lim", "Sreyneang", "Mekong Exchange", "018", "01020201", "Stall 018, Street 102, Phnom Penh", "តូបលេខ ០១៨ ផ្លូវ ១០២ រាជធានីភ្នំពេញ", phone="017 333 444")
+        heng, central = await holder("ហេង", "សុខា", "Heng", "Sokha", "Central Market Exchange", "042", "01020101", "Stall 042, Central Market, Phnom Penh", "តូបលេខ ០៤២ ផ្សារថ្មី រាជធានីភ្នំពេញ", phone="011 555 666")
+        shops = {lotus.id: "Lotus  Exchange", closed.id: "Riverside Exchange", star.id: "Golden Star Exchange", mekong.id: "Mekong Exchange", central.id: "Central Market Exchange"}
 
-        letter_114, sealed_114 = await letter("114", keo, lotus, this_year, now - timedelta(days=60))
+        async def premises(store):
+            line = (await db.execute(select(SiteAddress).where(SiteAddress.store_id == store.id, SiteAddress.state == "CONFIRMED"))).scalar_one()
+            return {"trading_name": shops[store.id], "store": str(store.id), "stall_numbers": store.local_numbers, "location_version": 1, "address_line_en": line.line_en, "address_line_kh": line.line_kh}
+
+        async def letter(number, customer, store, period, issued, state="ISSUED", **more):
+            place = await premises(store)
+            row = await add(Letter(**{"letter_no": number, "customer_id": customer.id, "store_id": store.id, "operation_year_id": period.id, "series_id": series.id if period is this_year else None, "issued_at": issued, "civil_date": issued.date(), "state": state,
+                                      "date_en": format_civil(issued.date(), USUAL["en"]), "date_kh": format_civil(issued.date(), USUAL["km"]), "description_en": place["address_line_en"], "description_kh": place["address_line_kh"], **more}))
+            sealed = {"letter_no": number, "licence_year": period.year_value, "civil_date": str(row.civil_date), "date_en": row.date_en, "date_kh": row.date_kh, "applicant": {"reference": str(customer.id), "name_en": f"{customer.family_en} {customer.given_en}", "name_kh": f"{customer.family_kh} {customer.given_kh}"},
+                      "premises": place, "description_en": row.description_en, "description_kh": row.description_kh}
+            return row, await add(LetterSnapshot(letter_id=row.id, payload_json=sealed, digest=seal(sealed), state="SEALED"))
+
+        letter_114, sealed_114 = await letter("114", keo, lotus, this_year, now - timedelta(days=60), description_en="Stall 007, No. 126, Street 271, Phnom Penh", description_kh="តូបលេខ ០០៧ ផ្ទះលេខ ១២៦ ផ្លូវ ២៧១ រាជធានីភ្នំពេញ")
         letter_31, sealed_31 = await letter("31", former, closed, old_year, now - timedelta(days=900))
         case = await add(Application(customer_id=keo.id, store_id=lotus.id, operation_year_id=next_year.id, request_kind="RENEWAL", submitted_at=now - timedelta(days=2), state="SUBMITTED"))
         waiting = await add(Application(customer_id=former.id, store_id=closed.id, operation_year_id=next_year.id, request_kind="NEW", submitted_at=now - timedelta(days=1), state="SUBMITTED"))
+        to_decide = await add(Application(customer_id=golden.id, store_id=star.id, operation_year_id=next_year.id, request_kind="NEW", submitted_at=now - timedelta(days=6), state="REVIEWED", created_by=clerk))
+        to_issue = await add(Application(customer_id=lim.id, store_id=mekong.id, operation_year_id=next_year.id, request_kind="NEW", submitted_at=now - timedelta(days=9), state="APPROVED", created_by=clerk))
+        finished = await add(Application(customer_id=heng.id, store_id=central.id, operation_year_id=this_year.id, request_kind="RENEWAL", submitted_at=now - timedelta(days=100), state="ISSUED", checklist_version=1, created_by=clerk))
+
         async def sample(application, position, words, scan_result, state):
             """A drawn page that says it is a sample."""
             page, out = Image.new("RGB", (900, 560), "white"), io.BytesIO()
@@ -129,23 +153,23 @@ async def seed_demo_data(tenant_id: uuid.UUID) -> None:
             return await add(Evidence(application_id=application.id, requirement_id=position.id, object_key=key, digest=attachments.digest(data), file_name=f"sample-{position.item_code.lower()}.png", content_type="image/png",
                                       size_bytes=len(data), storage=storage, scan_result=scan_result, state=state, created_by=clerk))
 
+        revisions = {}
         # ── Intake: checklists, a case in preparation, a suspected duplicate, a relocation
         items = {}
         for kind, codes in (("NEW", ("IDENTITY", "PREMISES")), ("RENEWAL", ("IDENTITY", "PREMISES", "PRIOR_LETTER"))):
             for code in codes:
                 items[kind, code] = await add(Requirement(operation_year_id=next_year.id, request_kind=kind, item_code=code, name_en=ITEMS[code][0], name_kh=ITEMS[code][1], mandatory=True, from_version=1, state="PUBLISHED", created_by=clerk))
         await add(Requirement(operation_year_id=next_year.id, request_kind="NEW", item_code="TAX_CERTIFICATE", name_en=ITEMS["TAX_CERTIFICATE"][0], name_kh=ITEMS["TAX_CERTIFICATE"][1], mandatory=False, state="DRAFT", created_by=clerk))
-        for application, person, store, shop in ((case, keo, lotus, "Lotus  Exchange"), (waiting, former, closed, "Riverside Exchange")):
+        for application, person, store, period in ((case, keo, lotus, next_year), (waiting, former, closed, next_year), (to_decide, golden, star, next_year), (to_issue, lim, mekong, next_year), (finished, heng, central, this_year)):
             application.checklist_version = 1
-            content = {"request": {"kind": application.request_kind, "licence_year": next_year.year_value, "checklist_version": 1},
+            content = {"request": {"kind": application.request_kind, "licence_year": period.year_value, "checklist_version": 1},
                        "applicant": {"reference": str(person.id), "family_kh": person.family_kh, "given_kh": person.given_kh, "family_en": person.family_en, "given_en": person.given_en, "dob": str(person.dob)},
-                       "premises": {"trading_name": shop, "store": str(store.id), "stall_numbers": store.local_numbers, "location_version": 1}, "evidence": []}
+                       "premises": await premises(store), "evidence": []}
             for code in ("IDENTITY", "PREMISES", "PRIOR_LETTER"):
-                if (application.request_kind, code) in items:
+                if period is next_year and (application.request_kind, code) in items:
                     file = await sample(application, items[application.request_kind, code], ITEMS[code][0], "CLEAN", "ACCEPTED")
                     content["evidence"].append({"position": code, "file": str(file.id), "digest": file.digest})
-            await add(Submission(application_id=application.id, revision_no=1, submitted_by="intake", payload=content, digest=hashlib.sha256(json.dumps(content, sort_keys=True, ensure_ascii=False).encode()).hexdigest(), state="FROZEN",
-                                 created_by=clerk, decided_by=clerk, decided_at=application.submitted_at))
+            revisions[application.id] = await add(Submission(application_id=application.id, revision_no=1, submitted_by="intake", payload=content, digest=seal(content), state="FROZEN", created_by=clerk, decided_by=clerk, decided_at=application.submitted_at))
         sok = await add(Customer(family_kh="សុខ", given_kh="មករា", family_en="Sok", given_en="Makara", dob=date(1985, 1, 20), gender="MALE", nationality="Cambodian", phone="012 345 678", state="DRAFT", created_by=clerk))
         await add(Alias(customer_id=sok.id, spelling="Sokh Makara", locale="en", state="INDEXED", created_by=clerk), Alias(customer_id=keo.id, spelling="Keo Vichear", locale="en", state="DRAFT", created_by=clerk))
         await add(DuplicateCase(customer_id=keo.id, other_ref=sok.id, reason="Both gave the same telephone number", state="DRAFT", created_by=clerk))
@@ -156,6 +180,48 @@ async def seed_demo_data(tenant_id: uuid.UUID) -> None:
         draft = await add(Application(customer_id=sok.id, store_id=stall.id, operation_year_id=next_year.id, request_kind="NEW", state="DRAFT", created_by=clerk))
         await sample(draft, items["NEW", "IDENTITY"], ITEMS["IDENTITY"][0], "NOT_SCANNED", "DRAFT")      # the scanner looks at it in the next minutes
         await add(CasePolicy(application_id=case.id, licence_class_id=standard.id, policy_version_id=first.id, submitted_policy_ref=first.id, review_items=[], state="BOUND"))
+        for application in (to_decide, to_issue, finished):
+            await add(CasePolicy(application_id=application.id, licence_class_id=standard.id, policy_version_id=first.id, submitted_policy_ref=first.id, review_items=[], state="BOUND", created_by=clerk))
+
+        # ── Review: one case to claim, one at work, one to decide, one to issue
+        reviewer, approver = people["reviewer"], people["approver"]
+
+        async def reviewed(application, days, decided):
+            """The way of an application up to the decision, or to the desk of the approver."""
+            task = await add(Assignment(submission_id=revisions[application.id].id, user_id=reviewer, due_on=today + timedelta(days=14 - days), state="COMPLETED", created_by=clerk))
+            advice = await add(Recommendation(assignment_id=task.id, outcome="APPROVE", rationale="All documents are there and the premises were inspected.", revision_digest=revisions[application.id].digest, state="FORWARDED", created_by=reviewer, decided_by=reviewer, decided_at=now - timedelta(days=days)))
+            return await add(Decision(recommendation_id=advice.id, created_by=reviewer, **({"user_id": approver, "outcome": "APPROVED", "state": "APPROVED", "decided_by": approver, "decided_at": now - timedelta(days=days - 1)} if decided else {})))
+
+        await add(Assignment(submission_id=revisions[waiting.id].id, due_on=today + timedelta(days=13), created_by=clerk))
+        task = await add(Assignment(submission_id=revisions[case.id].id, user_id=reviewer, due_on=today + timedelta(days=12), state="CLAIMED", created_by=clerk))
+        defect = await add(Finding(assignment_id=task.id, item_code="PREMISES", severity="MINOR", note="The house number on the lease is 126, in the application it is 128.", state="RAISED", created_by=reviewer))
+        await add(Correction(finding_id=defect.id, response="The applicant shows the new lease with number 128.", state="DRAFT", created_by=reviewer))
+        await add(Recommendation(assignment_id=task.id, outcome="APPROVE", rationale="The same owner and store as last year.", state="DRAFT", created_by=reviewer))
+        await reviewed(to_decide, 2, False)
+        approval = await reviewed(to_issue, 3, True)
+        place = await premises(mekong)
+        await add(Letter(letter_no="", decision_id=approval.id, application_id=to_issue.id, customer_id=lim.id, store_id=mekong.id, operation_year_id=next_year.id, description_en=place["address_line_en"], description_kh=place["address_line_kh"], state="PENDING"))
+
+        # ── Letters: one replaced after a misprint, one voided
+        earlier = await reviewed(finished, 90, True)
+        letter_58, _ = await letter("58", heng, central, last_year, now - timedelta(days=430), "SUPERSEDED")
+        misprint, _ = await letter("109", heng, central, this_year, now - timedelta(days=88), "SUPERSEDED", decision_id=earlier.id, application_id=finished.id)
+        letter_110, _ = await letter("110", heng, central, this_year, now - timedelta(days=87), decision_id=earlier.id, application_id=finished.id)
+        await add(Replacement(letter_id=misprint.id, successor_ref=letter_110.id, reason="The stall number was printed wrong", state="LINKED", created_by=approver, decided_by=approver, decided_at=now - timedelta(days=87)))
+        cancelled, _ = await letter("112", lim, mekong, this_year, now - timedelta(days=70), "VOIDED")
+        await add(Void(letter_id=cancelled.id, reason="Printed twice by mistake", authorized_by="Director, order 7", state="CONFIRMED", created_by=approver, decided_by=approver, decided_at=now - timedelta(days=69)))
+
+        # ── Renewals: one finished, one under review, one to link
+        done = await add(Renewal(application_id=finished.id, letter_id=letter_58.id, old_letter_no="58", state="COMPLETED", created_by=clerk))
+        running = await add(Renewal(application_id=case.id, letter_id=letter_114.id, old_letter_no="114", state="SUBMITTED", created_by=clerk))
+        for renewal, before, target in ((done, last_year, this_year), (running, this_year, next_year)):
+            await add(Eligibility(renewal_id=renewal.id, result="ELIGIBLE", differences=[], checked_at=now - timedelta(days=2), state="CHECKED", created_by=clerk), YearLink(renewal_id=renewal.id, operation_year_id=target.id, previous_year=before.year_value, state="VALIDATED", created_by=clerk))
+        place = await premises(lotus)
+        await add(RenewalDiff(renewal_id=running.id, field_name="description_en", prior_value=letter_114.description_en, proposed_value=place["address_line_en"], state="ACKNOWLEDGED", created_by=clerk),
+                  RenewalDiff(renewal_id=running.id, field_name="description_kh", prior_value=letter_114.description_kh, proposed_value=place["address_line_kh"], state="ACKNOWLEDGED", created_by=clerk))
+        await add(Succession(renewal_id=done.id, letter_id=letter_110.id, effective_on=letter_110.civil_date, state="COMPLETED", created_by=clerk))
+        coming = await add(Application(customer_id=heng.id, store_id=central.id, operation_year_id=next_year.id, request_kind="RENEWAL", state="DRAFT", created_by=clerk))
+        await add(Renewal(application_id=coming.id, old_letter_no="110", state="DRAFT", created_by=clerk))
         await add(CasePolicy(application_id=waiting.id, licence_class_id=standard.id, review_items=[], state="DRAFT"))
         await add(NameForm(customer_id=keo.id, language_tag="km", display_name="កែវ វិជ្ជា", script_code="Khmr", verified_by="intake", evidence_ref="Identity card", search_aliases=["កែវ វិជា"], state="VERIFIED"),
                   NameForm(customer_id=keo.id, language_tag="en", display_name="Keo Vichea", script_code="Latn", evidence_ref="Passport", search_aliases=["Keo Vichear"], state="DRAFT"))

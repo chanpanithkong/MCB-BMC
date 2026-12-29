@@ -29,8 +29,10 @@ async def writer_problem(db: AsyncSession) -> Optional[str]:
     if not sites:
         return None          # one installation, nothing to agree on
     region = get_settings().SERVICE_REGION
+    if not region:
+        return "service sites are registered, but SERVICE_REGION is empty in the .env file of this installation"
     owners = [s for s in sites if s.site_role == "PRIMARY" and s.state == "ACTIVE"]
-    if len(owners) != 1 or not region or owners[0].region_code != region or owners[0].fence_epoch < max(s.fence_epoch for s in sites):
+    if len(owners) != 1 or owners[0].region_code != region or owners[0].fence_epoch < max(s.fence_epoch for s in sites):
         return "this site cannot prove that it is the only writer"
     if owners[0].writer_lease_until is None or as_utc(owners[0].writer_lease_until) <= utc_now():
         return "the writer lease of this site has run out"

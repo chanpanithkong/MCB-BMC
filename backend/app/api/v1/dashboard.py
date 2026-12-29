@@ -12,7 +12,7 @@ from app.models.base import as_utc, utc_now
 from app.models.geography import Commune, District, GeoChange, Province, Village
 from app.models.jurisdiction import CasePolicy, PolicyVersion
 from app.models.languages import NameForm, TemplateReview
-from app.models.licensing import Application, Customer, DuplicateCase, Evidence, SiteChange, Store
+from app.models.licensing import Application, Assignment, Customer, Decision, DuplicateCase, Evidence, Finding, Letter, Renewal, SiteChange, Store, Succession
 from app.models.migration import MigrationException, Reconciliation
 from app.models.operations import IncidentRecord, RecoveryRun
 from app.models.oversight import AccessReview, Disposal, Event, Hold
@@ -62,12 +62,21 @@ async def dashboard_summary(period: Period = "30d", me: CurrentUser = Depends(re
         ("app", "Applications in preparation", "/applications?state=DRAFT", Application, Application.state == "DRAFT"),
         ("app", "Applications to correct", "/applications?state=RETURNED", Application, Application.state == "RETURNED"),
         ("app", "Evidence to look at", "/evidence?state=DRAFT", Evidence, Evidence.state == "DRAFT"),
-        ("rev", "Applications to review", "/applications?state=SUBMITTED", Application, Application.state == "SUBMITTED"),
+        ("rev", "Cases to claim", "/assignments?state=DRAFT", Assignment, Assignment.state == "DRAFT"),
+        ("rev", "My reviews", "/assignments?state=CLAIMED", Assignment, (Assignment.state == "CLAIMED") & (Assignment.user_id == me.id)),
+        ("rev", "Open findings", "/findings?state=RAISED", Finding, Finding.state == "RAISED"),
+        ("rev", "Cases to decide", "/decisions?state=DRAFT", Decision, Decision.state == "DRAFT"),
+        ("lic", "Letters to issue", "/letters?state=PENDING", Letter, Letter.state == "PENDING"),
+        ("lic", "Imported letters to verify", "/letters?state=IMPORTED", Letter, Letter.state == "IMPORTED"),
+        ("ren", "Renewals to link", "/renewals?state=DRAFT", Renewal, Renewal.state == "DRAFT"),
+        ("ren", "New licences that start", "/successions?state=DRAFT", Succession, (Succession.state == "DRAFT") & (Succession.effective_on <= me.today())),
         # __DASHBOARD_KPIS__
     ]
     kpis = []
     for module, label, href, model, condition in cards:
         # The auditor reads every module; the start page shows what belongs to the own work
+        if module == "rev" and model is not Decision and not me.has_permission(module, "M"):
+            continue          # the approver decides, but reviews nothing
         if me.has_permission(module, "C") or me.has_permission(module, "M") or me.has_permission(module, "A"):
             kpis.append({"key": label, "label": label, "value": int(await db.scalar(_mine(me, model).where(condition)) or 0), "format": "number", "href": href})
     if me.has_permission("geo", "V"):

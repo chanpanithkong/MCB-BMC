@@ -36,6 +36,7 @@ async def test_the_whole_way_of_one_file(people, own_db):
     lead = await people("migration")
     data = access_file(unique("")[:6])
     applications = await own_db.scalar(select(func.count(Application.id)))
+    earlier = set((await own_db.execute(select(Letter.id))).scalars())
     customers = await own_db.scalar(select(func.count(Customer.id)))
     batch = await upload(lead, data)
     again = await upload(lead, data, "copy.json")
@@ -58,7 +59,7 @@ async def test_the_whole_way_of_one_file(people, own_db):
     assert walks["tbcustomers"].target_table == "customers" and walks["tbcommunes"].target_table == "communes" and walks["tbcustomers"].target_id != walks["tbcommunes"].target_id
     # Nobody is invented, nothing is approved, no old account works
     assert await own_db.scalar(select(func.count(Customer.id))) == customers + 10 and await own_db.scalar(select(func.count(Application.id))) == applications
-    letters = (await own_db.execute(select(Letter).where(Letter.state == "LEGACY"))).scalars().all()
+    letters = (await own_db.execute(select(Letter).where(Letter.state == "IMPORTED", Letter.id.not_in(earlier)))).scalars().all()
     assert len(letters) == 112 and all(x.source_status == "0" and x.issued_at is None for x in letters)
     user = (await own_db.execute(select(User).where(User.username.like("old%")))).scalar_one()
     assert not user.is_active and user.state == "PENDING" and user.password_hash == ""

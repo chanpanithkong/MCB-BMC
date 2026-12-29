@@ -5,6 +5,7 @@ import {
   Activity, ArrowRightLeft, BadgeCheck, Bell, BookOpen, Building, Building2, CalendarDays, ClipboardCheck, Coins, Database, Eraser, FileBarChart, FileCheck, FileClock, FileInput, FileLock,
   Fingerprint, GitCompare, Globe, HeartPulse, History, Hourglass, Home, KeyRound, Languages, LayoutDashboard, Link2, ListTree, Map, MapPin, MonitorSmartphone, Rows3, Scale, ScrollText,
   Briefcase, CalendarRange, ClipboardList, Contact, CopyCheck, FilePlus2, IdCard, ListChecks, MapPinned, Paperclip, Signpost, SpellCheck, Stamp, Store as StoreIcon, Truck,
+  ArrowRightCircle, Ban, CalendarCheck, ClipboardPen, Diff, FileBadge, Gavel, ListOrdered, Mail, MessageSquareQuote, PencilLine, RefreshCw, Replace, SearchX, UserCheck,
   Send, Server, Settings, ShieldAlert, ShieldCheck, Siren, Trash2, UserCog, Users,
 } from "lucide-react";
 
@@ -75,7 +76,40 @@ export const NAV_GROUPS: NavGroup[] = [
       { href: "/operation-years", label: "Operation years", icon: CalendarRange, module: "app" },
     ],
   },
-  // __MODULE_NAV_GROUPS__  (phases 3 and 4: review, letters, renewal, documents, monthly reports)
+  {
+    key: "rev",
+    label: "Case review",
+    items: [
+      { href: "/assignments", label: "Assignments", icon: ClipboardPen, module: "rev" },
+      { href: "/findings", label: "Findings", icon: SearchX, module: "rev" },
+      { href: "/corrections", label: "Corrections", icon: PencilLine, module: "rev" },
+      { href: "/recommendations", label: "Recommendations", icon: MessageSquareQuote, module: "rev" },
+      { href: "/decisions", label: "Decisions", icon: Gavel, module: "rev" },
+    ],
+  },
+  {
+    key: "lic",
+    label: "Licence letters",
+    items: [
+      { href: "/letters", label: "Letters", icon: Mail, module: "lic" },
+      { href: "/number-series", label: "Number series", icon: ListOrdered, module: "lic" },
+      { href: "/letter-snapshots", label: "Letter snapshots", icon: FileBadge, module: "lic" },
+      { href: "/voids", label: "Voids", icon: Ban, module: "lic" },
+      { href: "/replacements", label: "Replacements", icon: Replace, module: "lic" },
+    ],
+  },
+  {
+    key: "ren",
+    label: "Annual renewal",
+    items: [
+      { href: "/renewals", label: "Renewals", icon: RefreshCw, module: "ren" },
+      { href: "/eligibility", label: "Eligibility", icon: UserCheck, module: "ren" },
+      { href: "/year-links", label: "Year links", icon: CalendarCheck, module: "ren" },
+      { href: "/renewal-diffs", label: "Renewal differences", icon: Diff, module: "ren" },
+      { href: "/successions", label: "Successions", icon: ArrowRightCircle, module: "ren" },
+    ],
+  },
+  // __MODULE_NAV_GROUPS__  (phase 4: documents, monthly reports)
   {
     key: "jur",
     label: "Jurisdiction policies",

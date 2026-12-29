@@ -119,6 +119,8 @@ class Action:
     help: str = ""
     keep_answer: bool = True                  # False: the answer holds a one-time secret and is never stored
     recovery: bool = False                    # allowed while the authority is read-only
+    counter: bool = False                     # two people may do it at the same time, one after the other: no row_version check
+    again: Optional[Callable[[Any], Optional[dict]]] = None   # the answer for a record on which it was done already
 
 
 @dataclass
@@ -456,7 +458,11 @@ def _add_action(router: APIRouter, res: Resource, action: Action, name: str) -> 
 
         async def work():
             row = await locked(ctx, res, record_id, action.letter)
-            check_version(row, payload.row_version)
+            earlier = action.again(row) if action.again else None
+            if earlier is not None:
+                return {**(await serialize(ctx, res, [row], detail=True))[0], "outcome": earlier}
+            if not action.counter:
+                check_version(row, payload.row_version)
             if action.states is not None and row.state not in action.states:
                 raise invalid_state(row, action.states)
             await check_refs(ctx, action.params, params)

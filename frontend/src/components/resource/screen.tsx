@@ -62,6 +62,8 @@ function Detail({ path, id, onClose, onChanged }: { path: string; id: string; on
   const actions = row ? def.actions.filter((a) => can(path, a.letter) && (a.states === null || a.states.includes(row.state ?? ""))) : [];
   const editable = row && def.patch && can(path, "update") && (def.editable === null || def.editable.includes(row.state ?? ""));
   const { rights, checklist: _checklist, ...extra } = (row?.extra ?? {}) as Record<string, unknown>;
+  if (path === "renewals") for (const shown of ["eligibility", "year", "changes"]) delete extra[shown];
+  delete extra.has_policy;
   const facts = path === "roles" ? { rights, ...extra } : path === "policy-versions" ? {} : extra;
 
   return (

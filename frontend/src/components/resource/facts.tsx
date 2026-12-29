@@ -10,11 +10,15 @@ import { type FieldDef, RESOURCES, type Row } from "@/lib/resources";
 export const WEEKDAYS = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
 const DIGEST = /^[0-9a-f]{40,}$/i;
 const CODE = /^[A-Z][A-Z0-9]*(_[A-Z0-9]+)*$/;
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const FIELD = /^[a-z]+(_[a-z]+)+$/;
+/** Facts that name another record: key -> list where it is */
+const RECORDS: Record<string, string> = { application: "applications", submission: "submissions", decision: "decisions", letter: "letters", letter_id: "letters" };
 const INSTANT = /^\d{4}-\d\d-\d\dT\d\d:\d\d/;
 
 /** "with_fallback" -> "With fallback" */
 export function nameOf(key: string): string {
-  const words = key.replaceAll("_", " ");
+  const words = key.replaceAll("_", " ").replace(/ en$/, " (English)").replace(/ kh$/, " (Khmer)");
   return words.charAt(0).toUpperCase() + words.slice(1);
 }
 
@@ -57,7 +61,7 @@ export function FieldValue({ field: f, row, full = false }: { field: FieldDef; r
   }
   if (f.kind === "map") return full ? <Facts data={value as Record<string, unknown>} raw /> : <>{Object.values(value as object).join(", ")}</>;
   const text = String(value);
-  if (f.options) return <>{ts(text)}</>;
+  if (f.options) return <>{FIELD.test(text) ? tr(nameOf(text)) : ts(text)}</>;
   if (DIGEST.test(text)) return <span className="font-mono text-xs break-all">{full ? text : `${text.slice(0, 10)}…`}</span>;
   // Two spaces inside a trading name are part of the name (FR-031)
   return <span className={full ? "break-words whitespace-pre-wrap" : "whitespace-pre"}>{text}</span>;
@@ -69,6 +73,8 @@ function Simple({ value }: { value: unknown }) {
   if (typeof value === "boolean") return <>{tr(value ? "Yes" : "No")}</>;
   if (typeof value === "number") return <span className="tabular-nums">{value.toLocaleString("en-US")}</span>;
   const text = String(value);
+  if (UUID.test(text)) return <span className="font-mono text-xs">#{text.slice(0, 8)}</span>;
+  if (FIELD.test(text)) return <>{tr(nameOf(text))}</>;
   if (INSTANT.test(text)) return <>{formatDateTime(text, lang)}</>;
   if (/^\d{4}-\d\d-\d\d$/.test(text)) return <>{formatDay(text, lang, "date")}</>;
   if (DIGEST.test(text)) return <span className="font-mono text-xs break-all">{text}</span>;
@@ -82,20 +88,30 @@ export function Facts({ data, raw = false }: { data: Record<string, unknown>; ra
   if (entries.length === 0) return <Empty />;
   return (
     <dl className="grid grid-cols-1 gap-x-5 gap-y-2 text-sm sm:grid-cols-[minmax(8rem,auto)_1fr]">
-      {entries.map(([key, value]) => (
+      {entries.map(([key, value]) => {
+        // A group goes below its name over the whole width, otherwise three levels leave no room for the values
+        const group = typeof value === "object" && value !== null && !Array.isArray(value) && Object.keys(value).length > 0;
+        return (
         <React.Fragment key={key}>
-          <dt className="text-muted-foreground khmer-safe">{raw ? key : tr(nameOf(key))}</dt>
-          <dd className="min-w-0 khmer-safe">
-            <AnyValue value={value} raw={raw} />
+          <dt className={cn("text-muted-foreground khmer-safe", group && "sm:col-span-2")}>{raw ? key : tr(nameOf(key))}</dt>
+          <dd className={cn("min-w-0 khmer-safe", group && "border-s-2 border-border ps-3 sm:col-span-2")}>
+            <AnyValue value={value} raw={raw} name={key} />
           </dd>
         </React.Fragment>
-      ))}
+        );
+      })}
     </dl>
   );
 }
 
-export function AnyValue({ value, raw = false }: { value: unknown; raw?: boolean }) {
-  const { tr } = useAuth();
+export function AnyValue({ value, raw = false, name = "" }: { value: unknown; raw?: boolean; name?: string }) {
+  const { tr, can } = useAuth();
+  if (!raw && name in RECORDS && UUID.test(String(value)) && can(RECORDS[name]))
+    return (
+      <Link href={`/${RECORDS[name]}?id=${value}`} className="font-medium text-primary hover:underline">
+        #{String(value).slice(0, 8)}
+      </Link>
+    );
   if (Array.isArray(value)) {
     if (value.length === 0) return <span className="text-muted-foreground">{tr("None")}</span>;
     if (typeof value[0] === "object" && value[0] !== null) return <RowsTable rows={value as Record<string, unknown>[]} />;
@@ -117,7 +133,7 @@ export function RowsTable({ rows }: { rows: Record<string, unknown>[] }) {
   const { tr } = useAuth();
   const keys = [...new Set(rows.flatMap((r) => Object.keys(r)))].filter((k) => k !== "id" && !k.endsWith("_id"));
   return (
-    <div className="scrollbar-thin overflow-x-auto rounded-lg border border-border">
+    <div className="scrollbar-thin relative overflow-x-auto rounded-lg border border-border">
       <table className="w-full text-start text-xs">
         <thead className="bg-muted/50 text-muted-foreground">
           <tr>
@@ -133,7 +149,7 @@ export function RowsTable({ rows }: { rows: Record<string, unknown>[] }) {
             <tr key={i} className="align-top">
               {keys.map((k) => (
                 <td key={k} className="px-2.5 py-2">
-                  <AnyValue value={r[k]} />
+                  <AnyValue value={r[k]} name={k} />
                 </td>
               ))}
             </tr>

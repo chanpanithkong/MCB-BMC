@@ -10,7 +10,7 @@ from app.core.exceptions import conflict, unprocessable
 from app.models.base import utc_now
 from app.models.geography import Village
 from app.models.jurisdiction import CasePolicy
-from app.models.licensing import Address, Application, Company, Customer, Evidence, OperationYear, Requirement, SiteAddress, Store, Submission
+from app.models.licensing import Address, Application, Company, Customer, Evidence, Letter, OperationYear, Requirement, SiteAddress, Store, Submission
 from app.resources.applicants import short
 from app.resources.geography import path_of
 from app.resources.premises import certification, confirmed_address, layouts, valid_check
@@ -20,6 +20,11 @@ from app.services.engine import Action, Ctx, F, Resource, knows_applicants, plai
 from app.services.storage_service import load_object
 
 KINDS = ["NEW", "RENEWAL"]
+# M06 and M08 join in here, so that this module does not depend on later ones. Each gets (ctx, case, ...).
+BEFORE_SUBMIT: list = []      # may refuse, or give back further content for the revision
+AFTER_SUBMIT: list = []       # gets the frozen revision too
+AFTER_TAKE_BACK: list = []
+MORE_ABOUT_CASE: list = []    # further facts for the detail view
 OPEN_FOR_CHANGES = ["DRAFT", "RETURNED"]
 
 
@@ -162,9 +167,13 @@ async def submit(ctx: Ctx, case: Application, revision: Optional[Submission] = N
         raise conflict("YEAR_NOT_OPEN", f"No applications for {year.year_value} are accepted today.", f"ថ្ងៃនេះមិនទទួលពាក្យស្នើសុំសម្រាប់ឆ្នាំ {year.year_value} ទេ។", {"state": year.state, "opens_on": str(year.opens_on), "closes_on": str(year.closes_on)})
     await ctx.db.execute(select(Store.id).where(Store.id == store.id).with_for_update())      # two clerks, one store, one year: the second one waits and is refused
     same_year = select(OperationYear.id).where(OperationYear.year_value == year.year_value, OperationYear.jurisdiction_id == year.jurisdiction_id)
-    other = (await ctx.db.execute(select(Application).where(Application.id != case.id, Application.store_id == store.id, Application.operation_year_id.in_(same_year), Application.state.not_in(["DRAFT", "REFUSED"])).limit(1))).scalar_one_or_none()
+    voided = select(Letter.application_id).where(Letter.state == "VOIDED", Letter.application_id.is_not(None))      # a cancelled licence makes room for a new request
+    other = (await ctx.db.execute(select(Application).where(Application.id != case.id, Application.store_id == store.id, Application.operation_year_id.in_(same_year), Application.state.not_in(["DRAFT", "REFUSED"]), Application.id.not_in(voided)).limit(1))).scalar_one_or_none()
     if other:
         raise conflict("DUPLICATE_APPLICATION", f"This store has an application for {year.year_value} already.", f"តូបនេះមានពាក្យស្នើសុំសម្រាប់ឆ្នាំ {year.year_value} រួចហើយ។", {"reference": str(other.id), "state": other.state})
+    more: dict[str, Any] = {}
+    for step in BEFORE_SUBMIT:
+        more |= await step(ctx, case) or {}
     if case.checklist_version is None:
         case.checklist_version = await checklist_version(ctx, case.operation_year_id, case.request_kind)
     missing = [p for p in await positions(ctx, case) if p["mandatory"] and p["status"] != "ACCEPTED"]
@@ -176,12 +185,14 @@ async def submit(ctx: Ctx, case: Application, revision: Optional[Submission] = N
     if revision is None:
         revision = Submission(application_id=case.id, revision_no=await _next_revision(ctx, case.id), note=note, submitted_by=ctx.me.username)
         ctx.db.add(revision)
-    revision.payload = await _content(ctx, case, store, company, person)
+    revision.payload = {**await _content(ctx, case, store, company, person), **more}
     revision.digest, revision.submitted_by, revision.state = seal(revision.payload), ctx.me.username, "FROZEN"
     revision.decided_by, revision.decided_at = ctx.me.id, utc_now()
     case.submitted_at, case.state, case.return_reason = case.submitted_at or utc_now(), "SUBMITTED", None
     await ctx.db.flush()
     await notify(ctx.db, title="Application submitted", message=f"{short(case.id)} · {year.year_value} · {revision.revision_no}", href=f"/applications?id={case.id}", role_code="REVIEWER", category="intake")
+    for step in AFTER_SUBMIT:
+        await step(ctx, case, revision)
     return {"revision_no": revision.revision_no, "submission": str(revision.id), "digest": revision.digest, "advice": await _advice(ctx, person, store)}
 
 
@@ -207,16 +218,20 @@ async def _submit(ctx: Ctx, row: Application, p: dict) -> dict:
 
 async def _take_back(ctx: Ctx, row: Application, p: dict) -> dict:
     row.state, row.return_reason = "RETURNED", p["reason"]
+    for step in AFTER_TAKE_BACK:
+        await step(ctx, row)
     return {"frozen_revisions_kept": await _next_revision(ctx, row.id) - 1}
 
 
 async def _application_extra(ctx: Ctx, row: Application) -> dict:
     revisions = (await ctx.db.execute(select(Submission).where(Submission.application_id == row.id).order_by(Submission.revision_no))).scalars()
-    extra: dict[str, Any] = {"checklist": await positions(ctx, row), "revisions": [{"revision_no": s.revision_no, "submitted_by": s.submitted_by, "submitted_at": plain(s.decided_at), "state": s.state} for s in revisions]}
+    extra: dict[str, Any] = {"checklist": await positions(ctx, row), "has_policy": bool(await ctx.db.scalar(select(func.count(CasePolicy.id)).where(CasePolicy.application_id == row.id))), "revisions": [{"revision_no": s.revision_no, "submitted_by": s.submitted_by, "submitted_at": plain(s.decided_at), "state": s.state} for s in revisions]}
     if row.state in OPEN_FOR_CHANGES:
         extra["to_do"] = await _advice(ctx, await ctx.get(Customer, row.customer_id, "customer_id"), await ctx.get(Store, row.store_id, "store_id"))
     else:
         extra["policy_bound"] = bool(await ctx.db.scalar(select(func.count(CasePolicy.id)).where(CasePolicy.application_id == row.id, CasePolicy.state != "DRAFT")))
+    for step in MORE_ABOUT_CASE:
+        extra |= await step(ctx, row)
     return extra
 
 

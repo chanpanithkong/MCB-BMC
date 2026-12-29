@@ -1,5 +1,4 @@
-"""Applicants (M03), premises (M04), intake (M05), and the tables of phases 3 and 4 that the migration, holds and
-privacy cases already point at. Columns follow the SRS; what the rules need beyond it has a comment."""
+"""Applicants (M03), premises (M04), intake (M05), review (M06), letters (M07), renewal (M08), and the templates of phase 4. Columns follow the SRS; what the rules need beyond it has a comment."""
 from sqlalchemy import Index, String, UniqueConstraint, text as sql
 from sqlalchemy.orm import mapped_column
 
@@ -167,6 +166,50 @@ class Submission(Base, Record):
     digest: OptStr = text(64, null=True)
 
 
+class Assignment(Base, Record):
+    __tablename__ = "assignments"
+    # One active reviewer for a revision, even when two people claim at the same moment
+    __table_args__ = (Index("uq_active_reviewer", "submission_id", unique=True, postgresql_where=sql("state in ('CLAIMED', 'COMPLETED')"), sqlite_where=sql("state in ('CLAIMED', 'COMPLETED')")),)
+    submission_id: Ref = fk("submissions")
+    user_id: OptRef = fk("users", null=True)      # empty while the revision waits in the queue
+    due_on: Day = day()
+    return_reason: OptStr = long(null=True)
+
+
+class Finding(Base, Record):
+    __tablename__ = "findings"
+    assignment_id: Ref = fk("assignments")
+    item_code: Str = text(40, index=True)
+    severity: Str = text(20)
+    note: Str = long()
+
+
+class Correction(Base, Record):
+    __tablename__ = "corrections"
+    __table_args__ = (Index("uq_open_correction", "finding_id", unique=True, postgresql_where=sql("state = 'DRAFT'"), sqlite_where=sql("state = 'DRAFT'")),)
+    finding_id: Ref = fk("findings")
+    response: OptStr = long(null=True)
+    resolved_at: OptTime = time(null=True)
+
+
+class Recommendation(Base, Record):
+    __tablename__ = "recommendations"
+    __table_args__ = (UniqueConstraint("tenant_id", "assignment_id", name="uq_recommendation"),)
+    assignment_id: Ref = fk("assignments")
+    outcome: Str = text(20)
+    rationale: Str = long()
+    revision_digest: OptStr = text(64, null=True)      # the content the reviewer has examined
+
+
+class Decision(Base, Record):
+    __tablename__ = "decisions"
+    __table_args__ = (UniqueConstraint("tenant_id", "recommendation_id", name="uq_decision"),)
+    recommendation_id: Ref = fk("recommendations")
+    user_id: OptRef = fk("users", null=True)
+    outcome: OptStr = text(20, null=True)
+    reason: OptStr = long(null=True)
+
+
 class NumberSeries(Base, Record):
     __tablename__ = "number_series"
     __table_args__ = (UniqueConstraint("tenant_id", "operation_year_id", "prefix", name="uq_number_series"),)
@@ -178,9 +221,16 @@ class NumberSeries(Base, Record):
 
 class Letter(Base, Record):
     __tablename__ = "letters"
+    __table_args__ = (
+        # One licence per approved decision; a replaced letter makes room for its successor
+        Index("uq_letter_of_decision", "decision_id", unique=True, postgresql_where=sql("status <> 'SUPERSEDED'"), sqlite_where=sql("status <> 'SUPERSEDED'")),
+        Index("uq_letter_number", "series_id", "letter_no", unique=True, postgresql_where=sql("status <> 'PENDING'"), sqlite_where=sql("status <> 'PENDING'")),
+    )
     state: Str = mapped_column("status", String(25), default="PENDING", nullable=False, index=True)
     issued_at: OptTime = time(null=True)
     series_id: OptRef = fk("number_series", null=True)
+    decision_id: OptRef = fk("decisions", null=True)
+    application_id: OptRef = fk("applications", null=True)
     civil_date: OptDay = day(null=True)
     customer_id: OptRef = fk("customers", null=True)
     store_id: OptRef = fk("stores", null=True)
@@ -200,6 +250,64 @@ class LetterSnapshot(Base, Record):
     payload_json: Json = js(dict)
     digest: Str = text(64)
     disposed: Flag = flag()
+
+
+class Void(Base, Record):
+    __tablename__ = "voids"
+    __table_args__ = (UniqueConstraint("tenant_id", "letter_id", name="uq_void"),)
+    letter_id: Ref = fk("letters")
+    reason: Str = long()
+    authorized_by: Str = text()
+
+
+class Replacement(Base, Record):
+    __tablename__ = "replacements"
+    __table_args__ = (UniqueConstraint("tenant_id", "letter_id", name="uq_replacement"),)
+    letter_id: Ref = fk("letters")
+    successor_ref: OptRef = fk("letters", null=True)
+    reason: Str = long()
+
+
+class Renewal(Base, Record):
+    __tablename__ = "renewals"
+    __table_args__ = (UniqueConstraint("tenant_id", "application_id", name="uq_renewal"),)
+    application_id: Ref = fk("applications")
+    letter_id: OptRef = fk("letters", null=True)
+    old_letter_no: Str = text(60, index=True)
+
+
+class Eligibility(Base, Record):
+    __tablename__ = "eligibility"
+    __table_args__ = (UniqueConstraint("tenant_id", "renewal_id", name="uq_eligibility"),)
+    renewal_id: Ref = fk("renewals")
+    result: OptStr = text(20, null=True)
+    differences: Json = js(list)
+    checked_at: OptTime = time(null=True)
+
+
+class YearLink(Base, Record):
+    __tablename__ = "year_links"
+    __table_args__ = (UniqueConstraint("tenant_id", "renewal_id", name="uq_year_link"),)
+    renewal_id: Ref = fk("renewals")
+    operation_year_id: Ref = fk("operation_years")
+    previous_year: Str = text(20)
+
+
+class RenewalDiff(Base, Record):
+    __tablename__ = "renewal_diffs"
+    __table_args__ = (UniqueConstraint("tenant_id", "renewal_id", "field_name", name="uq_renewal_diff"),)
+    renewal_id: Ref = fk("renewals")
+    field_name: Str = text(40)
+    prior_value: Str = long()
+    proposed_value: Str = long()
+
+
+class Succession(Base, Record):
+    __tablename__ = "successions"
+    __table_args__ = (UniqueConstraint("tenant_id", "renewal_id", name="uq_succession"),)
+    renewal_id: Ref = fk("renewals")
+    letter_id: Ref = fk("letters")
+    effective_on: Day = day()
 
 
 class Template(Base, Record):

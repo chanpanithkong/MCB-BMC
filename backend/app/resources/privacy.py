@@ -19,7 +19,7 @@ from app.models.auth import Role
 from app.models.base import as_utc, utc_now
 from app.models.jurisdiction import Jurisdiction
 from app.models.languages import NameForm
-from app.models.licensing import Address, Alias, Application, Customer, DuplicateCase, Evidence, Identity, Letter, LetterSnapshot, OperationYear, Submission
+from app.models.licensing import Address, Alias, Application, Assignment, Correction, Customer, Decision, DuplicateCase, Evidence, Finding, Identity, Letter, LetterSnapshot, OperationYear, Recommendation, Submission
 from app.models.privacy import DataPolicy, Disclosure, DocumentAmendment, ErasureJob, PrivacyCase, ResidencyRule
 from app.resources.oversight import _expired_objects, active_hold, published_rule
 from app.services.common import emit_event
@@ -360,6 +360,13 @@ async def erase(db: AsyncSession, ref: str) -> bool:
         item.payload, item.note, item.state, found = {}, None, "ERASED", True      # the digest stays as proof of what was there
     for item in (await db.execute(select(DuplicateCase).where(or_(DuplicateCase.customer_id == key, DuplicateCase.other_ref == key)))).scalars():
         item.reason, item.notes = "•••", None
+    reviews = select(Assignment.id).join(Submission, Submission.id == Assignment.submission_id).where(Submission.application_id.in_(cases))
+    for table, column, texts in ((Assignment, Assignment.id.in_(reviews), ["return_reason"]), (Finding, Finding.assignment_id.in_(reviews), ["note"]), (Recommendation, Recommendation.assignment_id.in_(reviews), ["rationale"]),
+                                 (Correction, Correction.finding_id.in_(select(Finding.id).where(Finding.assignment_id.in_(reviews))), ["response"]),
+                                 (Decision, Decision.recommendation_id.in_(select(Recommendation.id).where(Recommendation.assignment_id.in_(reviews))), ["reason"]), (Application, Application.customer_id == key, ["return_reason"])):
+        for item in (await db.execute(select(table).where(column))).scalars():      # free text may name the person
+            for name in texts:
+                setattr(item, name, "•••" if getattr(item, name) else getattr(item, name))
     for child in (Identity, Address, NameForm, Alias):
         for item in (await db.execute(select(child).where(child.customer_id == key))).scalars():
             await db.delete(item)

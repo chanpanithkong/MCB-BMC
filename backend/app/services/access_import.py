@@ -307,7 +307,7 @@ async def _load(db: AsyncSession, tenant_id: uuid.UUID, row: SourceRow, data: di
         db.add(store)
         await db.flush()
         new = Letter(customer_id=customer, store_id=store.id, operation_year_id=year, letter_no=data["letterno"][:60], date_en=(data.get("dateen") or "")[:100] or None, date_kh=(data.get("datekh") or "")[:200] or None,
-                     civil_date=_day(data.get("dateen")), source_status=(data.get("status") or "")[:20] or None, description_en=data.get("descriptionen"), description_kh=data.get("descriptionkh"), state="LEGACY")
+                     civil_date=_day(data.get("dateen")), source_status=(data.get("status") or "")[:20] or None, description_en=data.get("descriptionen"), description_kh=data.get("descriptionkh"), state="IMPORTED")
         db.add(new)
         await db.flush()
         sealed = {k: v for k, v in data.items() if k not in ("lid", "cid")}

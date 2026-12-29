@@ -373,6 +373,83 @@ function OpenFile({ row }: { row: Row }) {
   );
 }
 
+interface Part {
+  path: string;
+  action: string;
+  button: string;
+  open: string[];
+  row: Row;
+}
+
+/** What has to be looked at before a renewal can be submitted: owner and store, the year, and each changed field side by side. */
+function RenewalParts({ row, onChanged }: { row: Row; onChanged: () => void }) {
+  const { tr, can } = useAuth();
+  const [parts, setParts] = useState<Part[]>([]);
+  const [busy, setBusy] = useState("");
+  const [error, setError] = useState("");
+  const [round, setRound] = useState(0);
+  useEffect(() => {
+    let live = true;
+    const load = async (path: string, action: string, button: string, open: string[]) => (await apiFetch<Row[]>(`/${path}?renewal_id=${row.id}&page_size=20`)).map((r) => ({ path, action, button, open, row: r }));
+    Promise.all([load("eligibility", "check", "Check owner and store", ["DRAFT"]), load("year-links", "validate", "Validate the year", ["DRAFT"]), load("renewal-diffs", "acknowledge", "Acknowledge", ["DRAFT"])])
+      .then((all) => live && setParts(all.flat()))
+      .catch((e) => live && setError(e instanceof Error ? e.message : String(e)));
+    return () => {
+      live = false;
+    };
+  }, [row.id, row.row_version, round]);
+  const work = ["LINKED", "CHECKED"].includes(row.state ?? "");
+  const run = async (p: Part) => {
+    setBusy(p.row.id);
+    setError("");
+    try {
+      await apiFetch(`/${p.path}/${p.row.id}/${p.action}`, { method: "POST", body: JSON.stringify({ row_version: p.row.row_version, parameters: {} }) });
+      onChanged();
+    } catch (e) {
+      setError(e instanceof Error ? e.message : String(e));
+    } finally {
+      setBusy("");
+      setRound((n) => n + 1);
+    }
+  };
+  if (parts.length === 0 && !error) return null;
+  return (
+    <section className="space-y-3 border-t border-border pt-4">
+      <h3 className="text-sm font-semibold khmer-safe">{tr("Comparison with the old letter")}</h3>
+      {error && <Notice tone="danger">{error}</Notice>}
+      <ul className="divide-y divide-border rounded-lg border border-border">
+        {parts.map((p) => (
+          <li key={p.row.id} className="space-y-2 px-3 py-2.5 text-sm">
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+              <Link href={`/${p.path}?id=${p.row.id}`} className="min-w-0 flex-1 basis-40 font-medium text-primary hover:underline khmer-safe">
+                {tr(p.path === "eligibility" ? "Owner and store" : p.path === "year-links" ? "Licence year" : nameOf(String(p.row.field_name)))}
+              </Link>
+              <StateBadge state={p.path === "eligibility" && p.row.result ? String(p.row.result) : p.row.state} />
+              {work && p.open.includes(p.row.state ?? "") && can(p.path, "manage") && (
+                <Button type="button" variant="outline" className="h-8 px-3 text-xs" disabled={busy !== ""} onClick={() => run(p)}>
+                  {busy === p.row.id && <Loader2 className="size-3.5 animate-spin" />} {tr(p.button)}
+                </Button>
+              )}
+            </div>
+            {p.path === "renewal-diffs" && (
+              <dl className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                <div className="rounded-md bg-muted/50 px-2.5 py-2">
+                  <dt className="text-xs text-muted-foreground khmer-safe">{tr("On the old letter")}</dt>
+                  <dd className="break-words whitespace-pre-wrap khmer-safe">{String(p.row.prior_value || "—")}</dd>
+                </div>
+                <div className="rounded-md bg-accent px-2.5 py-2">
+                  <dt className="text-xs text-muted-foreground khmer-safe">{tr("In the application")}</dt>
+                  <dd className="break-words whitespace-pre-wrap khmer-safe">{String(p.row.proposed_value || "—")}</dd>
+                </div>
+              </dl>
+            )}
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
 /** What usually comes next. The new form opens with this record filled in. */
 const NEXT: Record<string, { path: string; field: string; label: string }[]> = {
   customers: [
@@ -390,12 +467,37 @@ const NEXT: Record<string, { path: string; field: string; label: string }[]> = {
     { path: "site-changes", field: "store_id", label: "Relocation" },
     { path: "applications", field: "store_id", label: "Application" },
   ],
-  "operation-years": [{ path: "requirements", field: "operation_year_id", label: "Checklist item" }],
+  "operation-years": [
+    { path: "requirements", field: "operation_year_id", label: "Checklist item" },
+    { path: "number-series", field: "operation_year_id", label: "Number series" },
+  ],
+  applications: [
+    { path: "renewals", field: "application_id", label: "Renewal" },
+    { path: "case-policies", field: "application_id", label: "Case policy" },
+  ],
+  assignments: [
+    { path: "findings", field: "assignment_id", label: "Finding" },
+    { path: "recommendations", field: "assignment_id", label: "Recommendation" },
+  ],
+  findings: [{ path: "corrections", field: "finding_id", label: "Correction" }],
+  letters: [
+    { path: "replacements", field: "letter_id", label: "Replacement" },
+    { path: "voids", field: "letter_id", label: "Void" },
+  ],
 };
+
+/** Whether the server would take such a record now, so that no button leads to a refusal that is known beforehand. */
+function fits(path: string, target: string, row: Row): boolean {
+  if (path === "applications") return target === "renewals" ? row.request_kind === "RENEWAL" && !row.extra?.renewal && ["DRAFT", "RETURNED"].includes(row.state ?? "") : !row.extra?.has_policy;
+  if (path === "assignments") return row.state === "CLAIMED" && !!row.extra?.is_mine && !(target === "recommendations" && row.extra?.recommendation);
+  if (path === "findings") return row.state === "RAISED" && !((row.extra?.corrections ?? []) as Row[]).some((c) => c.state === "DRAFT");
+  if (path === "letters") return row.state === "ISSUED";
+  return true;
+}
 
 function NextSteps({ path, row }: { path: string; row: Row }) {
   const { tr, can } = useAuth();
-  const steps = NEXT[path].filter((s) => can(s.path, "create"));
+  const steps = NEXT[path].filter((s) => can(s.path, "create") && fits(path, s.path, row));
   if (steps.length === 0 || row.extra?.erased_at || row.extra?.continue_with) return null;
   return (
     <section className="space-y-2 border-t border-border pt-4">
@@ -413,7 +515,14 @@ function NextSteps({ path, row }: { path: string; row: Row }) {
 
 /** Parts of the detail panel that only one kind of record has. */
 export function RecordExtras({ path, row, onChanged }: { path: string; row: Row; onChanged: () => void }) {
-  if (path === "applications") return <Checklist row={row} onChanged={onChanged} />;
+  if (path === "applications")
+    return (
+      <>
+        <Checklist row={row} onChanged={onChanged} />
+        <NextSteps path={path} row={row} />
+      </>
+    );
+  if (path === "renewals") return <RenewalParts row={row} onChanged={onChanged} />;
   if (path === "evidence") return <OpenFile row={row} />;
   if (path in NEXT) return <NextSteps path={path} row={row} />;
   if (path === "template-reviews") return <ProofButton key={row.row_version} id={row.id} />;
