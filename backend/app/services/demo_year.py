@@ -146,7 +146,7 @@ class SampleYears:
         task = await self.add(Assignment, at, "intake", submission_id=revision.id, user_id=None if goal == "SUBMITTED" else reviewer, due_on=day + timedelta(days=14), return_reason=case.return_reason,
                               state={"SUBMITTED": "DRAFT", "CLAIMED": "CLAIMED", "RETURNED": "RETURNED"}.get(goal, "COMPLETED"))
         if goal == "RETURNED":
-            await self.add(Finding, at + timedelta(minutes=40), "reviewer", assignment_id=task.id, item_code="PREMISES", severity="MAJOR", note="The lease of the shop has run out.", state="RAISED")
+            await self.add(Finding, at + timedelta(minutes=40), "reviewer", assignment_id=task.id, item_code="PREMISES", severity="MANDATORY", note="The lease of the shop has run out.", state="RAISED")
         if goal in ("SUBMITTED", "CLAIMED", "RETURNED"):
             return out
         reviewed = min(self.at(self.before(decided or self.today, 1), 14), utc_now()) if decided else min(at + timedelta(hours=2), utc_now())

@@ -166,6 +166,9 @@ Update this file as each requirement is implemented. `O` (optional) requirements
 | FR-159 | M | M16 | Incident records | API-OPS-023, API-OPS-021 | UI-OPS-05 | AC-159 AT-159 ; TS-080 | done | test_operations.py; Extra steps: add note, close |
 | FR-160 | M | M16 | Incident records · Audit | API-OPS-023, API-OPS-021 | UI-OPS-05 | AC-160 AT-160 ; TS-080 | done | test_operations.py |
 
+## Notes on phase 1
+- **The second administrator (SRS 10.3.1):** a grant for the whole authority needs independent approval, but a new authority has one administrator. While no other active person can approve grants, a grant of a role that approves grants works at once. The event `grants.without_second_person` records it. Every other role waits.
+
 ## Notes on phase 2
 - **Districts (SEC-29):** a grant for a district or territory limits stores, their addresses, relocations and inspections, applications, evidence, submissions and case policies. Applicants and companies belong to the whole authority, because one person can have stores in several districts.
 - **Old states:** phase 1 loaded records with VERIFIED or ACTIVE where the SRS says CHECKED, MATCHED or CONFIRMED. `app.prepare_db` renames them and adds the new columns.

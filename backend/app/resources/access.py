@@ -11,6 +11,7 @@ from app.models.auth import Grant, Role, RolePermission, Tenant, User, UserSessi
 from app.models.geography import District
 from app.models.jurisdiction import Territory
 from app.services.accounts import check_role_mix, end_sessions, mark_enrolled, next_year, set_password, suspend
+from app.services.common import emit_event
 from app.services.engine import Action, Ctx, F, Resource, register
 
 
@@ -188,6 +189,16 @@ GRANT_PLACE = [F("district_code", "District code", max=30, required=False, help=
                F("authority_wide", "Whole authority", "bool", required=False, help="Needs the approval of a second administrator.")]
 
 
+async def _nobody_else_approves(ctx: Ctx, role: Role) -> bool:
+    """A new authority has one administrator, so nobody could approve the second one. Only for a role that approves grants itself; every other role waits."""
+    letters = await ctx.db.scalar(select(RolePermission.letters).where(RolePermission.role_id == role.id, RolePermission.module == "iam"))
+    if "A" not in (letters or ""):
+        return False
+    others = await ctx.db.scalar(select(func.count(Grant.id)).join(User, User.id == Grant.user_id).join(RolePermission, RolePermission.role_id == Grant.role_id).where(
+        Grant.tenant_id == ctx.tenant.id, Grant.user_id != ctx.me.id, Grant.state == "ACTIVE", Grant.expires_on >= ctx.today(), User.is_active.is_(True), RolePermission.module == "iam", RolePermission.letters.contains("A")))
+    return not others
+
+
 async def _grant_check(ctx: Ctx, data: dict) -> None:
     """A grant covers a place, or the whole authority after a second person agreed (SRS 10.3.1)."""
     user, role = await ctx.get(User, data["user_id"], "user_id"), await ctx.get(Role, data["role_id"], "role_id")
@@ -203,7 +214,10 @@ async def _grant_check(ctx: Ctx, data: dict) -> None:
     if user.id == ctx.me.id:
         raise forbidden("Nobody gives a role to themselves")
     data["division_at_grant"] = user.division
-    data["state"] = "WAITING" if data.get("authority_wide") else "ACTIVE"
+    alone = bool(data.get("authority_wide")) and await _nobody_else_approves(ctx, role)
+    data["state"] = "WAITING" if data.get("authority_wide") and not alone else "ACTIVE"
+    if alone:
+        await emit_event(ctx.db, "grants.without_second_person", f"users:{user.id}", ctx.me.username, {"role": role.code, "reason": "No other administrator can approve"})
 
 
 async def _assign(ctx: Ctx, row: Role, p: dict) -> dict:

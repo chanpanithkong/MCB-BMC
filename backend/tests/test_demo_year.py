@@ -42,6 +42,7 @@ async def go():
         for series in (await db.execute(select(NumberSeries))).scalars():
             assert series.last_value >= max((int(x.letter_no) for x in letters if x.operation_year_id == series.operation_year_id and x.letter_no), default=0)
         months = (await db.execute(select(Period).order_by(Period.starts_on))).scalars().all()
+        assert {f.severity for f in (await db.execute(select(Finding))).scalars()} <= {"MANDATORY", "MINOR"}
         assert len(months) >= 21 and sum(m.summary["total"] for m in months) > 140
     try: await demo_year.load(tenant, True)
     except SystemExit: print("all good")

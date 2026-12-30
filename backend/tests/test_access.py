@@ -5,6 +5,7 @@ from datetime import date, timedelta
 import pytest
 from sqlalchemy import select, update
 
+from app.core import tenancy
 from app.core.config import get_settings
 from app.core.security import generate_totp_code
 from app.models.auth import Grant, LoginHistory, Notification, RefreshToken, User, UserSession
@@ -98,6 +99,38 @@ async def test_a_grant_for_the_whole_authority_needs_two_administrators(people):
     await person.get("/provinces")
     me = await admin.get("/auth/me")
     await admin.create("grants", 403, user_id=me["id"], role_id=role["id"], district_code="0102", expires_on="2090-01-01")
+
+
+async def test_the_first_administrator_can_appoint_the_second(people):
+    """A new authority has one administrator. Only while nobody else can approve, and only for that role, the grant works at once and is recorded."""
+    from app.models.oversight import Event
+    from tests.test_foundation import second_authority
+
+    authority, first = await second_authority(people)
+    roles = {r["code"]: r for r in await first.get("/roles?page_size=100")}
+
+    async def staff():
+        row = await first.create("users", username=unique("s").lower(), full_name_en="Staff", division="Office", position="Staff")
+        temporary = (await first.act("users", row, "enrol"))["outcome"]["private"]["temporary_password"]
+        step = (await first.client.post(f"{API}/auth/login", json={"username": row["username"], "password": temporary})).json()["data"]
+        await first.client.post(f"{API}/auth/login/new-password", json={"change_token": step["change_token"], "new_password": OWN})
+        await first.act("users", row, "activate")
+        return row
+
+    async def give(row, code):
+        return (await first.act("roles", roles[code], "assign", user_id=row["id"], authority_wide=True))["outcome"]
+
+    clerk, helper, third = await staff(), await staff(), await staff()
+    waiting = await give(clerk, "ANALYST")
+    assert waiting["grant_state"] == "WAITING"                                   # another role still needs a second person
+    assert (await give(helper, "ADMINISTRATOR"))["grant_state"] == "ACTIVE"
+    async with tenancy.tenant_session(uuid.UUID(authority["id"])) as db:
+        noted = (await db.execute(select(Event).where(Event.event_type == "grants.without_second_person", Event.object_ref == f"users:{helper['id']}"))).scalars().all()
+    assert len(noted) == 1
+    assert (await give(third, "ADMINISTRATOR"))["grant_state"] == "WAITING"      # now there is somebody who can approve
+    second = await people(helper["username"], OWN)
+    await second.act("grants", {"id": waiting["grant_id"]}, "approve")
+    await (await people(clerk["username"], OWN)).get("/provinces")
 
 
 async def test_ac009_a_suspension_ends_every_session(people):

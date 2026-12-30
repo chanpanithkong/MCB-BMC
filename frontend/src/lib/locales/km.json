@@ -1784,5 +1784,8 @@
   "All districts": "ស្រុកទាំងអស់",
   "Letters issued on these days. Imported ones are listed before they are verified": "លិខិតដែលបានចេញក្នុងថ្ងៃទាំងនេះ។ លិខិតនាំចូលត្រូវបានរាយបញ្ជី ទោះមិនទាន់ផ្ទៀងផ្ទាត់ក៏ដោយ",
   "The age is counted in the year of issue": "អាយុគិតត្រឹមឆ្នាំចេញលិខិត",
-  "A: whole page with heading. B: for paper with a printed letterhead. C: the pages of the old Access database.": "A៖ ទំព័រពេញមានក្បាលលិខិត។ B៖ សម្រាប់ក្រដាសដែលមានក្បាលលិខិតបោះពុម្ពរួច។ C៖ ទំព័រដូចមូលដ្ឋានទិន្នន័យ Access ចាស់។"
+  "A: whole page with heading. B: for paper with a printed letterhead. C: the pages of the old Access database.": "A៖ ទំព័រពេញមានក្បាលលិខិត។ B៖ សម្រាប់ក្រដាសដែលមានក្បាលលិខិតបោះពុម្ពរួច។ C៖ ទំព័រដូចមូលដ្ឋានទិន្នន័យ Access ចាស់។",
+  "Incidents": "ឧប្បត្តិហេតុ",
+  "Privacy and data location": "ឯកជនភាព និងទីតាំងទិន្នន័យ",
+  "System and backups": "ប្រព័ន្ធ និងការបម្រុងទុក"
 }

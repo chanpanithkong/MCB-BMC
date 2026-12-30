@@ -2,6 +2,7 @@
 import hashlib
 import hmac
 import json
+from pathlib import Path
 from datetime import datetime, timedelta, timezone
 
 import httpx
@@ -202,3 +203,9 @@ async def test_settings_need_the_update_permission(client, api, net):
 ])
 async def test_typing_errors_are_refused(api, kind, config):
     await api.call("PUT", f"/settings/message-channels/{kind}", status=422, json={"enabled": False, "config": config})
+
+
+async def test_every_kind_of_alert_has_a_plain_label_with_khmer():
+    khmer = json.loads((Path(__file__).parents[2] / "frontend/src/lib/locales/km.json").read_text(encoding="utf-8"))
+    labels = {k: v for k, v in messaging.CATEGORIES.items() if k in messaging.DEFAULT_CATEGORIES}
+    assert labels and all(isinstance(v, str) and khmer.get(v) for v in labels.values()), labels
