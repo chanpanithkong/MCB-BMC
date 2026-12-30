@@ -107,7 +107,13 @@ Sample records are loaded with them on a new database. Two licence years of made
 docker compose exec backend python -m app.services.demo_year --load
 ```
 
-Without `--load` it only shows what it would add. It runs once per database; import an Access file first, then the shops get villages of that file.
+Only chosen licence years, with shops in one province (here branch code 21, Banteay Meanchey), next to real records. The present year stops before the month of the first real letter:
+
+```powershell
+docker compose exec backend python -m app.services.demo_year --history 2024 2025 --province 21 --load
+```
+
+Without `--load` it only shows what it would add. The first command runs once per database, the second once for each year; import an Access file first, then the shops get villages of that file.
 Made-up people have telephone numbers that begin with `000`. All accounts are in `backend/app/services/seed_users.py`, for example
 `administrator`, `registrar`, `intake`, `reviewer`, `policy`, `language`, `privacy`, `operations`, `migration`, `auditor`.
 <!-- __SEED_ACCOUNTS__ -->

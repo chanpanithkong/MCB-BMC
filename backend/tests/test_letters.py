@@ -163,6 +163,9 @@ async def test_ac069_a_replacement_points_back_to_one_original(people, ready):
     corrected = (await approver.get(f"/letter-snapshots?letter_id={new['id']}"))[0]
     assert "Corrected" in str((await approver.get(f"/letter-snapshots/{corrected['id']}"))["extra"]["content"]) or corrected["digest"] != wrong["digest"]
     assert (await approver.act("replacements", link, "link", 409))["code"] == "INVALID_STATE"
+    # The list of holders names the person once, under the corrected number
+    listed = await intake.get(f"/reports/RPT-21?date_from={new['civil_date']}&date_to={new['civil_date']}")
+    assert [(r[1], r[-1]) for r in listed["rows"] if r[3].startswith("Corrected")] == [("116", "ISSUED")]
 
 
 async def test_no_number_is_used_when_something_is_missing(people, office, ready, own_db):

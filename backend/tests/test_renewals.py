@@ -184,6 +184,9 @@ async def test_the_old_licence_counts_until_the_new_one_starts(people, issued, o
     done = await intake.act("successions", change, "complete")
     assert done["outcome"]["old_state"] == "SUPERSEDED" and (await intake.get(f"/renewals/{row['id']}"))["state"] == "COMPLETED"
     assert (await approver.get(f"/letters/{new['id']}"))["state"] == "ISSUED"
+    # A renewed letter stays in the list of holders of its own month
+    listed = await intake.get(f"/reports/RPT-21?date_from={letter['civil_date']}&date_to={letter['civil_date']}")
+    assert (letter["letter_no"], "SUPERSEDED") in {(r[1], r[-1]) for r in listed["rows"]}
     # AC-011: the next renewal cannot start from the letter that was replaced
     assert await own_db.scalar(select(func.count(Renewal.id)).where(Renewal.letter_id == uuid.UUID(letter["id"]))) == 1
     assert await own_db.scalar(select(OperationYear.year_value).where(OperationYear.id == uuid.UUID(new_year["id"]))) == new_year["year_value"]

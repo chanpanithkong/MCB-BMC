@@ -2,6 +2,8 @@
 
     python -m app.services.demo_year          shows what would be added, changes nothing
     python -m app.services.demo_year --load   adds it in one transaction, once for each database
+    python -m app.services.demo_year --history 2024 2025 --province 21 --load
+                                              only these licence years, only shops in one province (its branch code)
 
 Every person, shop and paper is invented. The telephone numbers begin with 000, which nobody has. No message is sent.
 Letters use numbers and months that are still free; records that are there already stay as they are."""
@@ -9,7 +11,8 @@ import argparse
 import asyncio
 import random
 import uuid
-from datetime import date, datetime, time, timedelta
+from collections import Counter
+from datetime import date, datetime, time, timedelta, timezone
 from types import SimpleNamespace
 from zoneinfo import ZoneInfo
 
@@ -21,7 +24,7 @@ from app.core.database import AsyncSessionLocal
 from app.core.security import data_cipher, match_key, number_hint
 from app.models.auth import Tenant, User
 from app.models.base import as_utc, utc_now
-from app.models.geography import Commune, District, Village
+from app.models.geography import Commune, District, Province, Village
 from app.models.jurisdiction import CasePolicy, Jurisdiction, LicenceClass, PolicyVersion
 from app.models.licensing import (
     Address, Application, Assignment, Company, Customer, Decision, Eligibility, Evidence, Finding, Identity, Letter, LetterSnapshot, NumberSeries, OperationYear, Recommendation, Renewal, Replacement, Requirement, SiteAddress,
@@ -38,6 +41,7 @@ from app.services import attachments
 from app.services.common import emit_event
 from app.services.demo_data import KHMER, sample_page
 from app.services.engine import Ctx
+from app.services.old_places import places_of
 from app.services.policy import format_civil
 from app.services.storage_service import store_object
 
@@ -47,6 +51,10 @@ FAMILIES = [("សុខ", "Sok"), ("ចាន់", "Chan"), ("គឹម", "Kim")
 WOMEN = [("បុប្ផា", "Bopha"), ("ចន្ធូ", "Chanthou"), ("ស្រីមុំ", "Sreymom"), ("សុភា", "Sophea"), ("ចាន់ធី", "Chanthy"), ("កល្យាណ", "Kalyan"), ("ម៉ាលី", "Maly"), ("រតនា", "Ratana"), ("ស្រីល័ក្ខ", "Sreyleak"), ("វណ្ណា", "Vanna"), ("សុគន្ធា", "Sokunthea"), ("ធីតា", "Thida")]
 MEN = [("សុវណ្ណ", "Sovann"), ("វិបុល", "Vibol"), ("ពិសិដ្ឋ", "Piseth"), ("រដ្ឋា", "Ratha"), ("ចំរើន", "Chamroeun"), ("សំណាង", "Samnang"), ("វុទ្ធី", "Vuthy"), ("សុភក្រ្ត", "Sopheak"), ("មករា", "Makara"), ("បូរី", "Borey")]
 SHOPS = ["Romduol", "Apsara", "Golden Lotus", "Blue River", "Sunrise", "White Elephant", "Naga", "Jasmine", "Sugar Palm", "Silver Moon", "Kingfisher", "Green Field", "Lucky Star", "Red Stone", "New Bridge", "Rainbow"]
+MORE_SHOPS = ["Angkor Star", "Bamboo", "Banyan", "Bright Day", "Champa", "Coconut Tree", "Dragonfly", "Eastern Gate", "Evergreen", "Fair Wind", "Firefly", "Five Stars", "Good Harvest", "Happy Market", "Heron", "Honey Bee", "Koh Snay", "Lakeside",
+              "Mango Garden", "Morning Light", "Mountain View", "North Star", "Orchid", "Peacock", "Pearl", "Pine Tree", "Rice Field", "River Bank", "Rumdeng", "Silk Road", "Stone Bridge", "Sun and Moon", "Swallow", "Tamarind", "Three Rivers", "Tonle", "Turtle", "Water Lily", "West Wind", "Yellow Bird"]
+PUBLIC_HOLIDAYS = [(1, 1), (1, 7), (3, 8), (4, 14), (4, 15), (4, 16), (5, 1), (5, 14), (6, 18), (9, 24), (10, 15), (11, 9)]      # those with a fixed day
+FIRST_HISTORY, GROWTH = 100, 15         # letters of the first finished year, and how many more in each year after it
 KINDS = ["Exchange", "Money Exchange", "Currency Exchange"]
 MONTHS = {1: 14, 2: 11, 3: 9, 4: 4, 5: 6, 6: 6, 7: 6, 8: 6, 9: 5, 10: 6, 11: 5, 12: 5}       # most people renew at the start of the year
 HISTORY = 80             # letters of the first year; the second one fills its free numbers
@@ -60,7 +68,7 @@ class SampleYears:
         self.db, self.ctx, self.people, self.office, self.licence, self.places = db, ctx, people, office, licence, places
         self.rng, self.today = random.Random(2027), ctx.today()
         self.holidays = {date.fromisoformat(d) for d in office.holidays}
-        self.names, self.counts, self.paths = set(), {}, {}
+        self.names, self.counts, self.paths, self.shops = set(), {}, {}, None        # shops: names that are still free, when none may come twice
 
     async def add(self, model, at: datetime, by: str, **values):
         row = model(id=uuid.uuid4(), created_at=at, updated_at=at, created_by=self.people[by], **values)
@@ -93,6 +101,8 @@ class SampleYears:
             woman = rng.random() < 0.55
             family, given, shop = rng.choice(FAMILIES), rng.choice(WOMEN if woman else MEN), f"{rng.choice(SHOPS)} {rng.choice(KINDS)}"
             if (family, given) not in self.names:
+                if self.shops is not None:
+                    shop = self.shops.pop()
                 self.names.add((family, given))
                 break
         person = await self.add(Customer, at, "intake", family_kh=family[0], given_kh=given[0], family_en=family[1], given_en=given[1], dob=date(rng.randint(1962, 2002), rng.randint(1, 12), rng.randint(1, 28)), gender="FEMALE" if woman else "MALE",
@@ -301,17 +311,106 @@ async def load(tenant_id: uuid.UUID, save: bool) -> dict[str, int]:
         return work.counts
 
 
+async def _shop_places(db, branch_code: str) -> list[Village]:
+    """Confirmed villages of one province, spread over the districts as the imported letters of the office are. The register of places stays as it is."""
+    rows = (await db.execute(select(Village, District.id).join(Commune, Commune.id == Village.commune_id).join(District, District.id == Commune.district_id).join(Province, Province.id == District.province_id)
+                             .where(Province.branch_code == branch_code, Village.state == "RESOLVED").order_by(Village.village_code))).all()
+    if not rows:
+        raise SystemExit(f"There is no province {branch_code} with confirmed villages.")
+    imported = await places_of(db, (await db.execute(select(Letter.id).where(Letter.state.in_(["IMPORTED", "VERIFIED"])))).scalars())
+    letters, groups = Counter(p.district_id for p in imported.values()), {}
+    for village, district in rows:
+        groups.setdefault(district, []).append(village)
+    return [group[n % len(group)] for district, group in groups.items() for n in range(max(len(group), 1) if not letters else 3 + letters[district])]
+
+
+async def load_history(tenant_id: uuid.UUID, wanted: list[int], branch_code: str, save: bool) -> dict[str, int]:
+    """Licence years with their letters, renewals and closed months. No open cases, nothing in other years.
+    The present year ends before the month of the first letter that is there already, so real months hold real letters only.
+    Made-up holders of the year before go on and renew."""
+    async with tenancy.tenant_session(tenant_id) as db:
+        people = {u.username: u.id for u in (await db.execute(select(User))).scalars()}
+        now, wanted = utc_now(), sorted(set(wanted))
+        if wanted != list(range(wanted[0], wanted[-1] + 1)) or wanted[-1] > now.astimezone(ZONE).year:
+            raise SystemExit("Choose years that follow each other and have begun.")
+        me = SimpleNamespace(tenant=await db.get(Tenant, tenant_id), id=people["registrar"], username="registrar", zone=ZONE, today=lambda: now.astimezone(ZONE).date(), region=lambda *_: None)
+        ctx = Ctx(db, me, None)
+        office = (await db.execute(select(Jurisdiction).order_by(Jurisdiction.created_at).limit(1))).scalar_one()
+        years = {int(y.year_value): y for y in (await db.execute(select(OperationYear).where(OperationYear.jurisdiction_id == office.id))).scalars() if y.year_value.isdigit()}
+        first, last = date(wanted[0], 1, 1), date(wanted[-1], 12, 31)
+        if wanted[-1] == now.astimezone(ZONE).year:
+            known = await db.scalar(select(func.min(Letter.civil_date)).where(Letter.civil_date >= date(wanted[-1], 1, 1)))
+            last = min(d for d in (known, me.today()) if d).replace(day=1) - timedelta(days=1)
+            if last.year < wanted[-1]:
+                raise SystemExit(f"{wanted[-1]} has letters from January on.")
+        busy = [y for y in wanted if y in years and await db.scalar(select(func.count(Letter.id)).where(Letter.operation_year_id == years[y].id))]
+        if busy or await db.scalar(select(func.count(Letter.id)).where(Letter.civil_date >= first, Letter.civil_date <= last)) or await db.scalar(select(func.count(Period.id)).where(Period.starts_on >= first, Period.starts_on <= last)):
+            raise SystemExit("There are letters or months in these years already.")
+        work = SampleYears(db, ctx, people, office, None, await _shop_places(db, branch_code), save)
+        work.holidays |= {date(y, m, d) for y in wanted for m, d in PUBLIC_HOLIDAYS}
+        work.rng = random.Random(wanted[0])
+        used = set((await db.execute(select(Company.trading_name))).scalars())
+        work.shops = [s for s in (f"{name} {kind}" for name in SHOPS + MORE_SHOPS for kind in KINDS) if s not in used]
+        work.rng.shuffle(work.shops)
+        shut = {"".join(f"{c.family_kh or ''}{c.given_kh or ''}".split()) for c in (await db.execute(select(Customer))).scalars()}      # nobody gets the name of a person in the register
+        work.names |= {(f, g) for f in FAMILIES for g in WOMEN + MEN if f[0] + g[0] in shut}
+        holders, before = await _holders_of(db, wanted[0] - 1)
+        for value in wanted:
+            start, until = date(value, 1, 1), min(date(value, 12, 30), last)
+            whole = before + GROWTH if before else FIRST_HISTORY
+            count = round(whole * sum(MONTHS[m] for m in range(1, until.month + 1)) / sum(MONTHS.values()))
+            before = whole
+            opened = datetime.combine(start, time(8), ZONE)
+            year = years.get(value) or await work.add(OperationYear, opened, "intake", jurisdiction_id=office.id, year_value=str(value), opens_on=start, closes_on=date(value, 12, 31), state="CLOSED")
+            work.licence = await _class_of(db, work, office, value)
+            series = (await db.execute(select(NumberSeries).where(NumberSeries.operation_year_id == year.id).limit(1))).scalar_one_or_none()
+            if series is None:
+                series = await work.add(NumberSeries, opened, "approver", jurisdiction_id=office.id, operation_year_id=year.id, prefix="", last_value=count, state="CLOSED")
+            series.last_value = max(series.last_value, count)
+            holders = await work.year(year, series, list(zip(range(1, count + 1), work.dates(date(value, 1, 2), until, count))), holders, str(value - 1))
+        await work.months(first, last + timedelta(days=1))
+        await emit_event(db, "demo_history.loaded", f"tenants:{tenant_id}", "system", {"years": wanted, "province": branch_code})
+        await (db.commit() if save else db.rollback())
+        return work.counts
+
+
+async def _holders_of(db, value: int) -> tuple[list, int]:
+    """Made-up people with a valid letter of that year, and how many letters it had."""
+    mine = (await db.execute(select(Letter, Customer, Store, LetterSnapshot.payload_json).join(OperationYear, OperationYear.id == Letter.operation_year_id).join(Customer, Customer.id == Letter.customer_id).join(Store, Store.id == Letter.store_id)
+                             .join(LetterSnapshot, LetterSnapshot.letter_id == Letter.id).where(OperationYear.year_value == str(value), Customer.phone.like("000 %"), LetterSnapshot.state == "SEALED").order_by(Letter.issued_at, Letter.id))).all()
+    return [SimpleNamespace(person=person, store=store, premises=sealed["premises"], letter=letter) for letter, person, store, sealed in mine if letter.state == "ISSUED"], len(mine)
+
+
+async def _class_of(db, work: SampleYears, office: Jurisdiction, value: int) -> LicenceClass:
+    """The class of the policy that was in force in that year. Years before the first policy get a sample version of their own."""
+    start, end = (datetime(y, 1, 1, tzinfo=ZONE).astimezone(timezone.utc) for y in (value, value + 1))
+    rows = (await db.execute(select(PolicyVersion).where(PolicyVersion.jurisdiction_id == office.id, PolicyVersion.state == "RATIFIED").order_by(PolicyVersion.effective_at))).scalars().all()
+    for row in rows:
+        if as_utc(row.effective_at) <= start and (row.ends_at is None or as_utc(row.ends_at) >= end):
+            return (await db.execute(select(LicenceClass).where(LicenceClass.policy_version_id == row.id).limit(1))).scalar_one()
+    if any(as_utc(row.effective_at) < end and (row.ends_at is None or as_utc(row.ends_at) > start) for row in rows):
+        raise SystemExit(f"The policy changed during {value}.")
+    number = (await db.scalar(select(func.max(PolicyVersion.version_no)).where(PolicyVersion.jurisdiction_id == office.id)) or 0) + 1
+    policy = await work.add(PolicyVersion, start, "policy", jurisdiction_id=office.id, licence_scope="MONEY_CHANGER", version_no=number, effective_at=start, ends_at=end, transition_rule="PRESERVE", evidence_ref=f"Sample: rules of {value}",
+                            approver_id=work.people["approver"], created_by_user=work.people["policy"], state="RATIFIED")
+    return await work.add(LicenceClass, start, "policy", policy_version_id=policy.id, class_code="STANDARD", activity_codes=["CASH_EXCHANGE"], valid_months=12, renewal_days=31, document_set=["IDENTITY", "PREMISES"], state="VALIDATED")
+
+
 async def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--load", action="store_true", help="add the records")
+    ap.add_argument("--history", type=int, nargs="+", metavar="YEAR", help="only these licence years")
+    ap.add_argument("--province", metavar="CODE", help="with --history: the branch code of the province")
     a = ap.parse_args()
+    if bool(a.history) != bool(a.province):
+        raise SystemExit("--history and --province belong together.")
     if not get_settings().ALLOW_DEMO_LOGINS:
         raise SystemExit("Made-up records are for a test system only (ALLOW_DEMO_LOGINS=true).")
     async with AsyncSessionLocal() as db:
         tenant_id = await db.scalar(select(Jurisdiction.tenant_id).order_by(Jurisdiction.created_at).limit(1))
     if tenant_id is None:
         raise SystemExit("Start the system first, so that it makes its first sample records.")
-    counts = await load(tenant_id, a.load)
+    counts = await load_history(tenant_id, a.history, a.province, a.load) if a.history else await load(tenant_id, a.load)
     print(("Added: " if a.load else "Would add: ") + ", ".join(f"{n} {name.replace('_', ' ')}" for name, n in sorted(counts.items())))
 
 

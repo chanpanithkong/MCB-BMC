@@ -169,6 +169,29 @@ async def test_the_lists_of_the_office_show_the_imported_letters(people, own_db)
     assert run["extra"]["totals"]["imported"] == 2 and {x["district"] for x in run["extra"]["letters"]} == {f"L{tag}"}
 
 
+async def test_the_import_makes_no_duplicates_of_its_own(people, own_db):
+    """Several letters of one person share one company; the same name twice becomes a case for a person to decide."""
+    from app.models.licensing import Company, DuplicateCase, Store
+
+    lead, tag = await people("migration"), unique("")[-5:]
+    data = json.dumps({
+        "tboperationyear": [{"id": 1, "operationyear": "2019"}],
+        "tbcustomers": [{"cid": 1, "lastnamekh": f"សុខ{tag}", "firstnamekh": "ដារ៉ា", "lastnameen": f"Dup{tag}", "firstnameen": "A"}, {"cid": 2, "lastnamekh": f"សុខ{tag}", "firstnamekh": "ដារ៉ា\u200b", "lastnameen": f"Dup{tag}", "firstnameen": "B"},
+                        {"cid": 3, "lastnamekh": f"ចាន់{tag}", "firstnamekh": "ដារ៉ា", "lastnameen": f"Dup{tag}", "firstnameen": "C"}],
+        "tbletters": [{"lid": n, "cid": 1, "letterno": 9000 + n, "status": 0, "licenceyear": "2019", "companyname": name, "dateen": "2019-02-01"} for n, name in enumerate(("Lotus Shop", "Lotus  Shop\u200b", "Other"), 1)],
+    }, ensure_ascii=False).encode()
+    batch = await upload(lead, data)
+    for action in ("stage", "classify-rows", "load"):
+        done = await lead.act("batches", batch, action)
+    assert done["outcome"]["held"] == 0
+    found = {c.given_en: c.id for c in (await own_db.execute(select(Customer).where(Customer.family_en == f"Dup{tag}"))).scalars()}
+    companies = (await own_db.execute(select(Company).where(Company.customer_id == found["A"]))).scalars().all()
+    assert sorted(c.trading_name for c in companies) == ["Lotus Shop", "Other"]
+    assert await own_db.scalar(select(func.count(Store.id)).where(Store.company_id.in_([c.id for c in companies]))) == 3      # each letter keeps its own place
+    cases = (await own_db.execute(select(DuplicateCase).where(DuplicateCase.other_ref.in_(found.values()) | DuplicateCase.customer_id.in_(found.values())))).scalars().all()
+    assert [{c.customer_id, c.other_ref} for c in cases] == [{found["A"], found["B"]}] and cases[0].state == "DRAFT"
+
+
 async def test_the_window_and_the_file_are_checked(people, monkeypatch):
     lead = await people("migration")
     assert (await upload(lead, b"abc", "old.exe", 422))["code"] == "ERR_VALIDATION_FAILED"

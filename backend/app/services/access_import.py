@@ -23,7 +23,7 @@ from app.core.exceptions import AppException, conflict, unprocessable
 from app.core.security import data_cipher, match_key, number_hint
 from app.models.auth import User
 from app.models.geography import Commune, District, Province, Village
-from app.models.licensing import Address, Company, Customer, Identity, Letter, LetterSnapshot, NumberSeries, OperationYear, Store
+from app.models.licensing import Address, Company, Customer, DuplicateCase, Identity, Letter, LetterSnapshot, NumberSeries, OperationYear, Store
 from app.models.migration import Batch, Crosswalk, MigrationException, Reconciliation, SourceRow
 
 # Only these columns ever reach the staging area. `password` and `Ethnicity` are left out on purpose.
@@ -330,6 +330,7 @@ async def _load(db: AsyncSession, tenant_id: uuid.UUID, row: SourceRow, data: di
                        gender=GENDERS.get(gender.lower(), gender[:20]) or None, nationality=(data.get("nationality") or "")[:60] or None, phone=(data.get("phonenumber") or "")[:40] or None, state="LEGACY")
         db.add(new)
         await db.flush()
+        await _suspect(db, new)
         number = _identity_number(data.get("nid"))
         if number:
             db.add(Identity(customer_id=new.id, nid_ciphertext=data_cipher().encrypt(number.encode()).decode(), nid_match_key=match_key(str(tenant_id), number), nid_hint=number_hint(number), state="LEGACY"))
@@ -344,9 +345,13 @@ async def _load(db: AsyncSession, tenant_id: uuid.UUID, row: SourceRow, data: di
         year = await db.scalar(select(OperationYear.id).where(OperationYear.year_value == data.get("licenceyear", "")))
         if year is None:
             raise Held(f"Licence year {data.get('licenceyear', '(empty)')} is not in the periods")
-        company = Company(customer_id=customer, trading_name=(data.get("companyname") or "(no name)")[:300], state="LEGACY")
-        db.add(company)
-        await db.flush()
+        name = (data.get("companyname") or "(no name)")[:300]
+        # The old database wrote the name into every letter; several letters of one person are still one company
+        company = next((c for c in (await db.execute(select(Company).where(Company.customer_id == customer).order_by(Company.created_at, Company.id))).scalars() if _same(c.trading_name) == _same(name)), None)
+        if company is None:
+            company = Company(customer_id=customer, trading_name=name, state="LEGACY")
+            db.add(company)
+            await db.flush()
         store = Store(company_id=company.id, village_id=await _village_of_letter(db, row, data), store_no_en=(data.get("storenoen") or "")[:60] or None, store_no_kh=(data.get("storenokh") or "")[:60] or None,
                       local_numbers={tag: data[name][:60] for tag, name in (("en", "storenoen"), ("km", "storenokh")) if data.get(name)}, state="LEGACY")
         db.add(store)
@@ -363,6 +368,22 @@ async def _load(db: AsyncSession, tenant_id: uuid.UUID, row: SourceRow, data: di
     db.add(new)
     await db.flush()
     return new.id
+
+
+def _same(name: Optional[str]) -> str:
+    """A name without spaces and invisible signs, for comparing."""
+    return re.sub(rf"[\s{INVISIBLE}]", "", name or "").casefold()
+
+
+async def _suspect(db: AsyncSession, new: Customer) -> None:
+    """The same Khmer name twice may be one person who was typed again. Nothing is joined: a person decides (FR-029)."""
+    name = _same(f"{new.family_kh or ''}{new.given_kh or ''}")
+    if not name:
+        return
+    known = (await db.execute(select(Customer).where(Customer.id != new.id, Customer.linked_to_id.is_(None), Customer.erased_at.is_(None), Customer.family_kh.is_not(None)).order_by(Customer.created_at, Customer.id))).scalars()
+    first = next((c for c in known if _same(f"{c.family_kh or ''}{c.given_kh or ''}") == name), None)
+    if first:
+        db.add(DuplicateCase(customer_id=first.id, other_ref=new.id, reason="The old database has this Khmer name more than once", state="DRAFT"))
 
 
 async def load_row(db: AsyncSession, tenant_id: uuid.UUID, row: SourceRow, walk: Optional[Crosswalk] = None) -> Optional[Crosswalk]:

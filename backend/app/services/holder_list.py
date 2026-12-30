@@ -7,24 +7,26 @@ import uuid
 from datetime import date
 from typing import Any, Optional
 
-from sqlalchemy import select
+from sqlalchemy import and_, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.deps import CurrentUser
 from app.models.geography import District
-from app.models.licensing import Company, Customer, Letter, LetterSnapshot, OperationYear, Store
+from app.models.licensing import Company, Customer, Letter, LetterSnapshot, OperationYear, Replacement, Store
 from app.resources.letters import LIVE
 from app.resources.premises import of_store
 from app.services.common import in_parts
 from app.services.old_places import places_of, said
 
-LISTED = [*LIVE, "IMPORTED"]          # not the voided and replaced ones: they stand for no licence
+LISTED = [*LIVE, "IMPORTED"]          # not the voided ones: they stand for no licence
 
 
 async def holders(db: AsyncSession, me: CurrentUser, start: date, end: date, district: Optional[uuid.UUID] = None) -> list[dict[str, Any]]:
     """Letters issued on these days, the highest number first (BR-RPT-03)."""
+    # A letter that was renewed later stood for a licence in its time; one that was printed wrong is listed under its corrected number only
+    renewed = and_(Letter.state == "SUPERSEDED", Letter.id.not_in(select(Replacement.letter_id).where(Replacement.state == "LINKED")))
     stmt = (select(Letter, OperationYear.year_value, Customer, Company.trading_name, Store).join(OperationYear, OperationYear.id == Letter.operation_year_id).outerjoin(Customer, Customer.id == Letter.customer_id)
-            .outerjoin(Store, Store.id == Letter.store_id).outerjoin(Company, Company.id == Store.company_id).where(Letter.state.in_(LISTED), Letter.civil_date >= start, Letter.civil_date <= end))
+            .outerjoin(Store, Store.id == Letter.store_id).outerjoin(Company, Company.id == Store.company_id).where(or_(Letter.state.in_(LISTED), renewed), Letter.civil_date >= start, Letter.civil_date <= end))
     region = me.region("lic", "V", "letters")
     if region is not None:
         stmt = stmt.where(of_store(Letter.store_id)(region))

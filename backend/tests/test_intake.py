@@ -1,4 +1,5 @@
 """M03 Applicant register, M04 Business premises, M05 Application intake (TS-011 to TS-025)."""
+import re
 import asyncio
 import io
 import struct
@@ -134,7 +135,8 @@ async def test_ac023_two_identical_keys_give_one_masked_candidate(people, own_db
     again = await intake.act("identities", second, "match")
     assert again["outcome"]["candidates"][0]["duplicate_case"] == done["outcome"]["candidates"][0]["duplicate_case"]
     everything = str([first, second, done, await intake.get(f"/identities?q={first['id']}"), await intake.get(f"/customers/{a['id']}")])
-    assert "345" not in everything and "national_id" not in first
+    typed = re.sub(r"[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}|\d{4}-\d\d-\d\dT[\d:.+Z]+", "", everything)       # random references and times can hold any three digits
+    assert "345" not in typed and "national_id" not in first
     # Neither the change log, the events nor the stored row shows it
     logs = str([(r.new_values, r.old_values) for r in (await own_db.execute(select(AuditLog).where(AuditLog.entity_type == "identities"))).scalars()])
     stored = (await own_db.execute(select(Identity).where(Identity.customer_id == Identity.customer_id))).scalars().all()
