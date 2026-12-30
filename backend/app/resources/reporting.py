@@ -18,7 +18,7 @@ from app.core.deps import check_assurance
 from app.core.exceptions import AppException, conflict, unprocessable
 from app.models.base import as_utc, utc_now
 from app.models.geography import Commune, District, Village
-from app.models.licensing import Address, Application, Letter, LetterSnapshot, Replacement, Void
+from app.models.licensing import Application, Letter, LetterSnapshot, Replacement, Void
 from app.models.migration import Crosswalk, SourceRow
 from app.models.reporting import DistrictTotal, Export, MonthlyRow, Period, ReportRun
 from app.resources.applicants import short
@@ -27,6 +27,7 @@ from app.resources.letters import of_letter
 from app.services import documents
 from app.services.common import in_parts
 from app.services.engine import Action, Ctx, F, Resource, register
+from app.services.old_places import places_of
 from app.services.policy import month_bounds, policy_at
 from app.services.print_files import discard, keep
 
@@ -62,21 +63,24 @@ async def cases_of(ctx: Ctx, period: Period) -> list[Case]:
     letters = (await ctx.db.execute(select(Letter).where(or_(
         and_(Letter.issued_at >= start, Letter.issued_at < end, Letter.state.in_(["ISSUED", "SUPERSEDED", "VOIDED"])),
         and_(Letter.issued_at.is_(None), Letter.civil_date >= period.starts_on, Letter.civil_date < period.ends_on, Letter.state.in_(["VERIFIED", "SUPERSEDED", "VOIDED"])))))).scalars().all()
-    requests, sealed, source, replaced = {}, {}, {}, set()
+    requests, sealed, source, old, replaced = {}, {}, {}, {}, set()
     for part in in_parts({x.id for x in letters}):
         requests |= dict((await ctx.db.execute(select(Letter.id, Application.request_kind).join(Application, Application.id == Letter.application_id).where(Letter.id.in_(part)))).tuples().all())
         for letter_id, payload in (await ctx.db.execute(select(LetterSnapshot.letter_id, LetterSnapshot.payload_json).where(LetterSnapshot.letter_id.in_(part), LetterSnapshot.state == "SEALED"))).all():
             path = ((payload or {}).get("premises") or {}).get("path") or []
             sealed[letter_id] = path[1].get("code") if len(path) > 1 else None
         source |= dict((await ctx.db.execute(select(Crosswalk.target_id, SourceRow.source_key).join(SourceRow, SourceRow.id == Crosswalk.source_row_id).where(Crosswalk.target_table == "letters", Crosswalk.target_id.in_([str(i) for i in part])))).tuples().all())
+        old |= await places_of(ctx.db, part)
         replaced |= set((await ctx.db.execute(select(Replacement.successor_ref).where(Replacement.state == "LINKED", Replacement.successor_ref.in_(part)))).scalars())
-    districts = {d.district_code: d for d in (await ctx.db.execute(select(District).order_by(District.created_at.desc()))).scalars()}
+    everywhere = (await ctx.db.execute(select(District).order_by(District.created_at.desc()))).scalars().all()
+    districts, by_id = {d.district_code: d for d in everywhere}, {d.id: d for d in everywhere}
+    where = {x.id: by_id.get(old[x.id].district_id) if x.id in old else districts.get(sealed.get(x.id)) for x in letters}
 
     def rank(c: Case):
         digits = re.findall(r"\d+", source.get(str(c.letter.id)) or c.letter.letter_no or "")
         return int(digits[-1]) if digits else 0, as_utc(c.letter.issued_at).isoformat() if c.letter.issued_at else str(c.letter.civil_date), str(c.letter.id)
 
-    found = [Case(x, "REPLACEMENT" if x.id in replaced else requests.get(x.id) or "IMPORTED", districts.get(sealed.get(x.id))) for x in letters]
+    found = [Case(x, "REPLACEMENT" if x.id in replaced else requests.get(x.id) or "IMPORTED", where[x.id]) for x in letters]
     found.sort(key=rank, reverse=True)
     for at, case in enumerate(found, 1):
         case.ordinal = at
@@ -231,10 +235,10 @@ register(Resource(
 
 
 async def legacy_comparison(ctx: Ctx) -> dict[str, Any]:
-    """The view of the old report (Appendix K): status 0, inner joins to applicant and places, highest number first, and no month. Kept apart from the totals."""
+    """The view of the old report (SRS 20, Appendix K): status 0, inner joins to the applicant and to the places that stand in the letter, highest number first, and no month. Kept apart from the totals."""
     letters = (await ctx.db.execute(select(Letter).where(Letter.source_status == "0"))).scalars().all()
-    placed = set((await ctx.db.execute(select(Address.customer_id).where(Address.address_kind == "CURRENT", Address.village_id.is_not(None)))).scalars())
-    rows = sorted(({"letter_no": x.letter_no, "issued_on": str(x.civil_date) if x.civil_date else None, "in_old_report": x.customer_id in placed, "state": x.state} for x in letters), key=lambda r: (-int((re.findall(r"\d+", r["letter_no"]) or ["0"])[-1]), r["letter_no"]))
+    old = await places_of(ctx.db, [x.id for x in letters])
+    rows = sorted(({"letter_no": x.letter_no, "issued_on": str(x.civil_date) if x.civil_date else None, "in_old_report": bool(x.customer_id and x.id in old and old[x.id].joined), "state": x.state} for x in letters), key=lambda r: (-int((re.findall(r"\d+", r["letter_no"]) or ["0"])[-1]), r["letter_no"]))
     joined = sum(r["in_old_report"] for r in rows)
     return {"letters_with_status_0": len(rows), "in_the_old_report": joined, "left_out_by_the_joins": len(rows) - joined, "rows": rows}
 

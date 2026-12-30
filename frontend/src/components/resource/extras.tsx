@@ -215,7 +215,7 @@ function OldReport() {
   };
   return (
     <Tool title="Compare with the report of the old database" button="Old report" submit="Show" icon={<GitCompare className="size-4" />} onRun={show}>
-      <p className="text-sm text-muted-foreground khmer-safe">{tr("The old report listed every letter with status 0 whose applicant has a complete address, and had no month. Use it only to check the migration; the monthly totals do not come from it.")}</p>
+      <p className="text-sm text-muted-foreground khmer-safe">{tr("The old report listed every letter with status 0 whose applicant, province, district and commune were known, and had no month. Use it only to check the migration; the monthly totals do not come from it.")}</p>
     </Tool>
   );
 }

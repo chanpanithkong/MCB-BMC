@@ -43,7 +43,7 @@ async def test_the_whole_way_of_one_file(people, own_db):
     assert again["id"] == batch["id"] and again["existing"] and not batch["existing"]                      # AC-101
     await lead.act("batches", batch, "stage")
     rows = (await own_db.execute(select(SourceRow).where(SourceRow.batch_id == uuid.UUID(batch["id"])))).scalars().all()
-    assert len(rows) == 130 and "Shop" not in str([r.payload_encrypted for r in rows])
+    assert len(rows) == 130 and not [r for r in rows if "Shop " in r.payload_encrypted or '"companyname"' in r.payload_encrypted]      # with a space and quotes: four letters alone turn up in random text
     done = (await lead.act("batches", batch, "classify-rows"))["outcome"]
     assert done["classes"]["ZERO_STATUS"] == 114 and done["inferred_approvals"] == 0 and done["held"] == 2  # AC-103
     held = await lead.get("/exceptions?q=999 is not in tbcustomers&page_size=100")
@@ -110,6 +110,63 @@ async def test_a_file_as_the_office_typed_it(people, own_db):
     assert await own_db.scalar(select(NumberSeries.last_value).join(OperationYear, OperationYear.id == NumberSeries.operation_year_id).where(OperationYear.year_value == year, NumberSeries.state == "OPEN")) >= 870
     user = (await own_db.execute(select(User).where(User.username == f"sok.t{tag.lower()}"))).scalar_one()
     assert user.full_name_km == "សុខ តេស្ត" and not user.is_active
+
+
+async def test_the_lists_of_the_office_show_the_imported_letters(people, own_db):
+    """The districts, holders and counts of the old reports (Appendix K): 21 = 021, men are men, and unverified letters are marked."""
+    from app.models.geography import District
+    from app.models.licensing import NumberSeries, OperationYear
+
+    lead, intake, analyst, tag = await people("migration"), await people("intake"), await people("analyst"), unique("")[-4:]
+    year = (await own_db.execute(select(OperationYear).join(NumberSeries, NumberSeries.operation_year_id == OperationYear.id).where(NumberSeries.state == "OPEN").order_by(OperationYear.year_value.desc()).limit(1))).scalar_one().year_value
+    letter = {"status": 0, "licenceyear": year, "companyname": f"Shop {tag}", "storenokh": "...", "descriptionkh": "ផ្សារ", "villagekh": "ក្បាល", "villageen": "Kbal", "districten": f"L{tag}", "provincekh": "21"}
+    data = json.dumps({
+        "tbprovinces": [{"branchcode": "021", "province": "Province", "provincekh": "ខេត្ត"}],
+        "tbdistricts": [{"did": f"L{tag}", "district": f"Town {tag}", "districtkh": "ប៉ោយប៉ែត", "details": "ក្រុង", "branchcode": 21}],
+        "tbcommunes": [{"cid": f"L{tag}", "commune": f"Commune {tag}", "communekh": "អូរជ្រៅ", "details": "សង្កាត់", "did": f"L{tag}"}],
+        "tbcustomers": [{"cid": 1, "lastnameen": f"List{tag}", "firstnameen": "Man", "lastnamekh": "សុខ", "firstnamekh": "ប្រុស", "gender": "ប្រុស", "dob": "1980-02-03 00:00:00", "phonenumber": "000 111 222"}],
+        "tbletters": [{"lid": 1, "cid": 1, "letterno": 9, "dateen": "2024-03-31 00:00:00", "communekh": f"L{tag}", "communeen": f"L{tag}", "districtkh": f"L{tag}", **letter},
+                      {"lid": 2, "cid": 1, "letterno": 10, "dateen": "2024-03-01 00:00:00", "communekh": f"L{tag}", "communeen": f"L{tag}", "districtkh": f"L{tag}", **letter},
+                      {"lid": 3, "cid": 1, "letterno": 8, "dateen": "2024-03-02 00:00:00", "communekh": "gone", "communeen": "gone", "districtkh": f"L{tag}", **letter},
+                      {"lid": 4, "cid": 1, "letterno": 11, "dateen": "2024-04-01 00:00:00", "communekh": f"L{tag}", "communeen": f"L{tag}", "districtkh": f"L{tag}", **letter}],
+    }, ensure_ascii=False).encode()
+    before = await analyst.get("/monthly-rows/legacy-comparison")
+    batch = await upload(lead, data)
+    for action in ("stage", "classify-rows", "load"):
+        done = await lead.act("batches", batch, action)
+    assert done["outcome"]["held"] == 0
+    after = await analyst.get("/monthly-rows/legacy-comparison")
+    assert after["in_the_old_report"] == before["in_the_old_report"] + 3 and after["left_out_by_the_joins"] == before["left_out_by_the_joins"] + 1       # one commune is unknown
+
+    district = await own_db.scalar(select(District.id).where(District.district_code == f"L{tag}"))
+    query = f"date_from=2024-03-01&date_to=2024-03-31&district_id={district}"
+    listed = await intake.get(f"/reports/RPT-21?{query}")
+    rows = [dict(zip(listed["columns"], r)) for r in listed["rows"]]
+    assert [(r["No."], r["Letter no."]) for r in rows] == [(1, "10"), (2, "9"), (3, "8")]          # the first and the last day count, the highest number comes first
+    assert rows[0] | {} == {"No.": 1, "Letter no.": "10", "Name (Khmer)": "សុខ ប្រុស", "Name (English)": f"List{tag} Man", "Gender": "MALE", "Age": 44, "Phone": "000 111 222", "Address": "ភូមិក្បាល សង្កាត់អូរជ្រៅ ក្រុងប៉ោយប៉ែត",
+                            "Stall number": "", "Trading name": f"Shop {tag}", "Notes": "ផ្សារ", "State": "IMPORTED"}
+    everybody = await intake.get("/reports/RPT-20?date_from=2024-03-01&date_to=2024-03-31")
+    assert len([r for r in everybody["rows"] if r[2] == f"List{tag} Man" and r[4] == 1980]) == 3
+    for code, more in (("RPT-20", "date_from=2024-03-01&date_to=2024-03-31"), ("RPT-21", query), ("RPT-21", "date_from=1990-01-01&date_to=1990-01-05")):
+        assert (await intake.get(f"/reports/{code}?{more}&format=pdf")).content.startswith(b"%PDF")
+    assert f"Shop {tag}" in (await intake.get(f"/reports/RPT-21?{query}&format=csv")).text
+    assert (await intake.get(f"/reports/RPT-20?district_id={district}", 422))["code"] == "ERR_VALIDATION_FAILED"
+    # Names and telephone numbers only for people who may see applicants
+    for who in ("analyst", "auditor", "registrar"):
+        person = await people(who)
+        await person.get("/reports/RPT-20", 403)
+        assert not {"RPT-20", "RPT-21"} & {r["code"] for r in await person.get("/reports")}
+    offered = next(r for r in await intake.get("/reports") if r["code"] == "RPT-21")
+    assert str(district) in {d["id"] for d in offered["districts"]}
+
+    # Once verified, the letters stand under their district in the monthly report
+    approver = await people("approver")
+    for number in ("10", "9"):
+        row = next(x for x in await approver.get(f"/letters?q={number}&page_size=100") if x["letter_no"] == number and x["civil_date"].startswith("2024-03"))
+        await approver.act("letters", row, "verify", source_ref="Register, page 1")
+    period = await analyst.create("periods", starts_on="2024-03-01")
+    run = await analyst.act("report-runs", await analyst.create("report-runs", period_id=period["id"], district_id=str(district)), "freeze")
+    assert run["extra"]["totals"]["imported"] == 2 and {x["district"] for x in run["extra"]["letters"]} == {f"L{tag}"}
 
 
 async def test_the_window_and_the_file_are_checked(people, monkeypatch):

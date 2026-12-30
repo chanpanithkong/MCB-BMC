@@ -8,6 +8,7 @@ from typing import Any, Optional
 
 from pypdf import PdfReader, PdfWriter
 
+from app.services import office_layouts
 from app.services.documents import missing_glyphs, new_pdf
 
 LETTERS, REQUESTS = {"NEW": "LICENCE_LETTER", "RENEWAL": "RENEWAL_LETTER"}, {"NEW": "NEW_REQUEST", "RENEWAL": "RENEWAL_REQUEST"}
@@ -17,7 +18,7 @@ FORMS = {
     "NEW_REQUEST": "Request for a new money changer licence", "RENEWAL_REQUEST": "Request to renew a money changer licence",
     "ACKNOWLEDGEMENT": "Acknowledgement of a filed application", "PAYMENT_RECEIPT": "Payment receipt",
 }
-VARIANTS = ["A", "B"]          # A: whole page with frame and heading. B: for paper with a printed letterhead
+VARIANTS = ["A", "B", "C"]     # A: whole page with frame and heading. B: for paper with a printed letterhead. C: the pages of the old Access database
 KHMER = {
     "Money changer business licence": "លិខិតអនុញ្ញាតអាជីវកម្មប្តូរប្រាក់", "Money changer business licence renewal": "លិខិតបន្តអាជីវកម្មប្តូរប្រាក់",
     "Request for a new money changer licence": "ពាក្យស្នើសុំអាជ្ញាបណ្ណប្តូរប្រាក់ថ្មី", "Request to renew a money changer licence": "ពាក្យស្នើសុំបន្តអាជ្ញាបណ្ណប្តូរប្រាក់",
@@ -88,8 +89,10 @@ def lines_of(kind: str, content: dict[str, Any], w: Words) -> list[Line]:
     return rows
 
 
-def draw(kind: str, variant: str, w: Words, content: dict[str, Any], *, office: str, heading: bool, paper: str, reference: str, created: datetime, right_to_left: bool = False) -> tuple[bytes, list[str]]:
+def draw(kind: str, variant: str, w: Words, content: dict[str, Any], *, office: str, heading: bool, paper: str, reference: str, created: datetime, right_to_left: bool = False, office_kh: str = "") -> tuple[bytes, list[str]]:
     """The page and what is wrong with it: missing letters, missing captions, text that does not fit. Only a page without findings may be used."""
+    if variant == "C":
+        return office_layouts.draw(kind, w.lang, content, office={"en": office, "km": office_kh or office}, paper=paper, reference=reference, created=created, title=FORMS[kind])
     pdf = new_pdf(created, paper=paper)
     pdf.set_auto_page_break(False)
     pdf.add_page()
@@ -156,9 +159,11 @@ def draw(kind: str, variant: str, w: Words, content: dict[str, Any], *, office: 
 def sample(kind: str, name: str, address: str) -> dict[str, Any]:
     """The contents of a proof: every field at its longest."""
     person = {f"{part}_{tag}": name if part == "family" else "" for tag in ("kh", "en") for part in ("family", "given")} | {"dob": "2000-12-31", "nationality": "Cambodian", "phone": "+855 12 345 678 999"}
-    premises = {"trading_name": name, "stall_numbers": {"en": "B-0007", "km": "ខ-០០០៧"}, "address_line_kh": address, "address_line_en": address}
+    premises = {"trading_name": name, "stall_numbers": {"en": "B-0007", "km": "ខ-០០០៧"}, "address_line_kh": address, "address_line_en": address,
+                "path": [{"code": "01", "name_kh": "បន្ទាយមានជ័យ", "name_en": "Banteay Meanchey"}]}
     return {"letter_no": "KH-000007", "licence_year": "2027", "renews": "KH-000006", "date_en": "28 September 2027", "date_kh": "ថ្ងៃទី ២៨ ខែ កញ្ញា ឆ្នាំ ២០២៧", "description_en": address, "description_kh": address, "applicant": person, "premises": premises,
             "request": {"licence_year": "2027"}, "renewal": {"old_letter_no": "KH-000006", "changes": [{"prior_value": address, "proposed_value": address}] * 2},
+            "predecessor": {"licence_year": "2026", "date_en": "28 September 2026", "date_kh": "ថ្ងៃទី ២៨ ខែ កញ្ញា ឆ្នាំ ២០២៦"}, "home_kh": address, "home_en": address, "day_en": "28 September 2027", "day_kh": "ថ្ងៃទី ២៨ ខែ កញ្ញា ឆ្នាំ ២០២៧",
             "receipt_no": "RC-2027-00007", "request_kind": "RENEWAL", "application": "#00000000", "received_on": "2027-09-28", "received_by_kh": name, "received_by_en": name, "amount": "100,000,000.00", "currency": "KHR"}
 
 

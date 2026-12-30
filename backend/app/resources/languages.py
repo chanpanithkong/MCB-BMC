@@ -13,6 +13,7 @@ from app.models.jurisdiction import Jurisdiction
 from app.models.languages import CurrencyRule, FormatProfile, LocalePack, NameForm, TemplateReview
 from app.models.licensing import Template
 from app.services import layouts
+from app.services.common import get_system_settings
 from app.services.documents import font_digest, missing_glyphs
 from app.services.engine import Action, Ctx, F, Resource, register
 from app.services.policy import DIGITS, ERA_OFFSET, LANGUAGE_TAG, ROUNDING, fallback_chain, format_civil, merged_strings, month_bounds, published_packs, quantize
@@ -180,7 +181,12 @@ async def render_proof(ctx: Ctx, row: TemplateReview) -> tuple[bytes, list[str]]
     """The real page of this template, filled with the longest name and address."""
     template, pack = await ctx.get(Template, row.template_id, "template_id"), await ctx.get(LocalePack, row.locale_pack_id, "locale_pack_id")
     return layouts.draw(template.form_kind, template.variant, layouts.Words(template.locale, pack.strings), layouts.sample(template.form_kind, row.longest_name, row.longest_address), office=ctx.tenant.office_name, heading=await national_heading(ctx),
-                        paper=template.paper_format, reference=reference_of(template, pack), created=as_utc(row.created_at), right_to_left=pack.direction == "rtl")
+                        paper=template.paper_format, reference=reference_of(template, pack), created=as_utc(row.created_at), right_to_left=pack.direction == "rtl", office_kh=await khmer_name(ctx))
+
+
+async def khmer_name(ctx: Ctx) -> str:
+    """The Khmer name of the office from the settings, for layout C."""
+    return (await get_system_settings(ctx.db)).org_name_km or ctx.tenant.office_name
 
 
 async def national_heading(ctx: Ctx) -> bool:

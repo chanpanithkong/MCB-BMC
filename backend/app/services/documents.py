@@ -2,7 +2,7 @@
 import csv
 import hashlib
 import io
-from datetime import datetime
+from datetime import date, datetime
 from functools import lru_cache
 from pathlib import Path
 from typing import Any, Optional
@@ -122,6 +122,73 @@ def table_pdf(title: str, subtitle: str, authority: str, headers: list[str], row
     pdf.set_font("main", "", 9)
     widths = [min(max([len(str(h)), *(len(str(r[i] if r[i] is not None else "")) for r in rows[:300])], default=6), 40) + 4 for i, h in enumerate(headers)]
     _table(pdf, widths, headers, rows)
+    return bytes(pdf.output())
+
+
+HOLDER_HEADS = {"No.": "ល.រ", "Letter no.": "លេខលិខិត", "Name (Khmer)": "ឈ្មោះជាអក្សរខ្មែរ", "Name (English)": "ឈ្មោះជាអក្សរឡាតាំង", "Gender": "ភេទ", "Birth year": "ឆ្នាំកំណើត", "Age": "អាយុ", "Phone": "លេខទូរស័ព្ទ",
+                "Address": "អាស័យដ្ឋាន", "Place of business": "ទីតាំងអាជីវកម្ម", "Stall number": "តូបលេខ", "Trading name": "នាមករណ៍", "Notes": "ផ្សេងៗ"}
+HOLDER_WIDTHS = {"No.": 11, "Letter no.": 16, "Name (Khmer)": 30, "Name (English)": 34, "Gender": 11, "Birth year": 17, "Age": 11, "Phone": 25, "Address": 62, "Place of business": 32, "Stall number": 24, "Trading name": 27, "Notes": 24}
+
+
+def holder_page(columns: list[str], rows: list[list[Any]], start: date, end: date, office: str, district: str, made_by: str, created: datetime, generated: str) -> bytes:
+    """The list of licence holders as the office prints it: Khmer, landscape, three signatures at the end."""
+    from app.services.policy import MONTHS
+
+    digits = str.maketrans("0123456789", "០១២៣៤៥៦៧៨៩")
+
+    def day(value: date) -> str:
+        return f"ថ្ងៃទី {value.day} ខែ {MONTHS['km'][value.month - 1]} ឆ្នាំ {value.year}".translate(digits)
+
+    heads = [c for c in columns if c in HOLDER_HEADS]
+    at = {c: columns.index(c) for c in columns}
+    lines = []
+    for r in rows:
+        line = [r[at[c]] for c in heads]
+        line[heads.index("Gender")] = {"FEMALE": "ស្រី", "MALE": "ប្រុស"}.get(r[at["Gender"]], "")
+        if r[at["State"]] == "IMPORTED":
+            line[-1] = " · ".join(filter(None, [line[-1], "មិនទាន់ផ្ទៀងផ្ទាត់"]))
+        lines.append(line)
+    pdf = new_pdf(created, "L")
+    pdf.set_margin(12)
+    pdf.set_auto_page_break(True, 16)
+    pdf.alias_nb_pages()
+
+    def footer():
+        pdf.set_y(-11)
+        pdf.set_font("main", "", 7.5)
+        pdf.cell(0, 5, f"{generated}   {pdf.page_no()}/{{nb}}", align="R")
+
+    pdf.footer = footer  # type: ignore[method-assign]
+    pdf.add_page()
+    pdf.set_font("main", "B", 11)
+    pdf.multi_cell(105, 6.5, office, align="L")
+    low = pdf.get_y()
+    pdf.set_xy(pdf.w - 92, pdf.t_margin)
+    pdf.cell(80, 7, "ព្រះរាជាណាចក្រកម្ពុជា", align="C")
+    pdf.set_font("main", "", 10)
+    pdf.set_xy(pdf.w - 92, pdf.t_margin + 7)
+    pdf.cell(80, 7, "ជាតិ សាសនា ព្រះមហាក្សត្រ", align="C")
+    pdf.set_xy(pdf.l_margin, max(low, pdf.t_margin + 14) + 3)
+    pdf.set_font("main", "B", 14)
+    pdf.cell(0, 9, "បញ្ជីរាយឈ្មោះអាជីវករទទួលលិខិតអនុញ្ញាតប្ដូរប្រាក់", align="C", new_x="LMARGIN", new_y="NEXT")
+    pdf.set_font("main", "", 11)
+    whole = start.day == 1 and (start.year, start.month) == (end.year, end.month) and date.fromordinal(end.toordinal() + 1).day == 1
+    when = f"ក្នុងខែ {MONTHS['km'][start.month - 1]} ឆ្នាំ {start.year}".translate(digits) if whole else f"ពី{day(start)} ដល់{day(end)}"
+    pdf.cell(0, 7.5, " · ".join(filter(None, [when, district])), align="C", new_x="LMARGIN", new_y="NEXT")
+    pdf.ln(2)
+    _table(pdf, [HOLDER_WIDTHS[c] for c in heads], [HOLDER_HEADS[c] for c in heads], lines)
+    if pdf.will_page_break(50):
+        pdf.add_page()
+    pdf.ln(5)
+    pdf.set_font("main", "", 10.5)
+    pdf.cell(0, 7, f"សរុប {len(rows)} លិខិត".translate(digits), new_x="LMARGIN", new_y="NEXT")
+    pdf.cell(0, 7, day(created.date()), align="R", new_x="LMARGIN", new_y="NEXT")
+    top, part = pdf.get_y(), pdf.epw / 3
+    for number, words in enumerate(("នាយក/នាយិកា", "អ្នកត្រួតពិនិត្យ", "អ្នកធ្វើតារាង")):
+        pdf.set_xy(pdf.l_margin + part * number, top)
+        pdf.cell(part, 7, words, align="C")
+    pdf.set_xy(pdf.l_margin + part * 2, top + 24)
+    pdf.cell(part, 7, made_by, align="C")
     return bytes(pdf.output())
 
 

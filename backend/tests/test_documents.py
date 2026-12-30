@@ -315,3 +315,44 @@ async def test_links_open_only_what_they_were_made_for(people, office, letter, o
     await other.patch("roles", role, rights={"iam": "VCUM", "doc": "VCUMA", "rpt": "VCUMA"})
     await other.post(f"/certificates/{certificate['id']}/link", status=404)
     assert await own_db.scalar(select(func.count(Certificate.id))) and not await other.get("/certificates")
+
+
+async def test_layout_c_prints_the_pages_of_the_old_database(people, office, letter, own_db):
+    """Appendix K: licence in two languages, formal requests and receipts, next to the layouts A and B whose proofs stay valid."""
+    registrar, approver, intake = await people("registrar"), await people("approver"), await people("intake")
+    waiting, case = letter
+    before = await published(people, office, own_db, "LICENCE_LETTER")
+    forms = {k: await published(people, office, own_db, k, variant="C") for k in ("LICENCE_LETTER", "NEW_REQUEST", "ACKNOWLEDGEMENT")}
+    assert (await registrar.get(f"/templates/{before['en']['id']}"))["extra"]["signed_proof"]
+    done = await approver.act("letters", waiting, "issue")
+    row = await registrar.act("certificates", await registrar.create("certificates", letter_id=waiting["id"], template_id=forms["LICENCE_LETTER"]["en"]["id"]), "render")
+    text = pages(await opened(registrar, "certificates", row))[0]
+    for words in ("MONEY CHANGER", "is hereby licensed", "valid until 31 December", "must be displayed", "DIRECTOR", done["letter_no"]):
+        assert words in text
+    revision = (await intake.get(f"/submissions?application_id={case['id']}"))[0]["id"]
+    job = await registrar.create("print-jobs", submission_id=revision, template_id=forms["NEW_REQUEST"]["en"]["id"])
+    await registrar.act("print-jobs", job, "release")
+    assert "Prakas No." in pages(await opened(registrar, "print-jobs", job))[0]
+    receipt = await registrar.act("receipts", await registrar.create("receipts", application_id=case["id"]), "record")
+    job = await registrar.create("print-jobs", receipt_id=receipt["id"], template_id=forms["ACKNOWLEDGEMENT"]["en"]["id"])
+    await registrar.act("print-jobs", job, "release")
+    text = pages(await opened(registrar, "print-jobs", job))[0]
+    assert text.count(receipt["receipt_no"]) >= 2 and text.count("no proof of payment") == 2
+
+
+@pytest.mark.parametrize("lang", ["km", "en"])
+async def test_every_page_of_layout_c_fits_and_reports_what_does_not(lang):
+    for kind in layouts.FORMS:
+        for paper in ("A4", "LETTER"):
+            args = dict(office="Office", office_kh="ការិយាល័យ", heading=True, paper=paper, reference="x", created=utc_now())
+            good = layouts.sample(kind, "Keo Vichea កែវ វិជ្ជា", "Stall 007, Street 271, Phnom Penh ផ្លូវ ២៧១ រាជធានីភ្នំពេញ")
+            data, findings = layouts.draw(kind, "C", layouts.Words(lang), good, **args)
+            assert findings == [] and len(pages(data)) == 1, (kind, paper)
+            assert layouts.draw(kind, "C", layouts.Words(lang), layouts.sample(kind, "Name " * 60, "Long street " * 60), **args)[1], kind
+            assert layouts.draw(kind, "C", layouts.Words("fr"), good, **args)[1]
+
+
+async def test_amounts_in_khmer_words():
+    from app.services.office_layouts import in_khmer_words
+
+    assert {n: in_khmer_words(n) for n in (0, 11, 35000, 100000, 1250500)} == {0: "សូន្យ", 11: "ដប់មួយ", 35000: "សាមសិបប្រាំពាន់", 100000: "មួយរយពាន់", 1250500: "មួយលានពីររយហាសិបពាន់ប្រាំរយ"}

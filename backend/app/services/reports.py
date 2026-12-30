@@ -1,7 +1,7 @@
 """Registers and reports of the SRS (Section 17): RPT-01 to 19. Every one keeps to the rights of the reader."""
 from dataclasses import dataclass
 from datetime import date, timedelta
-from typing import Any, Awaitable, Callable
+from typing import Any, Awaitable, Callable, Optional
 
 from sqlalchemy import select
 
@@ -17,9 +17,10 @@ from app.models.operations import RecoveryRun, ServiceSite
 from app.models.oversight import Event
 from app.models.privacy import Disclosure, PrivacyCase
 from app.models.reporting import DistrictTotal, MonthlyRow, Period, ReportRun
-from app.services.documents import font_digest
+from app.services.documents import font_digest, holder_page
 from app.resources.applicants import name_of as applicant_name
 from app.services.engine import RESOURCES, knows_applicants, visible
+from app.services.holder_list import holders
 from app.services.policy import day_start
 
 Rows = list[list[Any]]
@@ -33,6 +34,12 @@ class Report:
     columns: list[str]
     run: Callable[..., Awaitable[Rows]]
     note: str = ""
+    personal: bool = False                                          # only for people who may see applicants
+    by_district: bool = False
+    page: Optional[Callable[..., bytes]] = None                    # a page of its own instead of the plain table
+
+    def allowed(self, me: CurrentUser) -> bool:
+        return me.has_permission(self.module, "V") and (not self.personal or knows_applicants(me))
 
 
 def _span(stmt, column, start, end, me):
@@ -164,6 +171,18 @@ async def _frozen(db, me, start, end) -> Rows:
     return [[str(r.id), me.tenant.office_code, r.filter_json.get("month", ""), r.filter_json.get("district") or "", r.filter_json.get("request_kind") or "", _time(r.as_of, me), r.zone_id, (r.result or {}).get("totals", {}).get("total", ""), (r.digest or "")[:16]] for r in rows]
 
 
+HOLDERS = ["ordinal", "name_kh", "name_en", "gender", "born", "phone", "address", "stall", "notes", "state"]
+BY_DISTRICT = ["ordinal", "letter_no", "name_kh", "name_en", "gender", "age", "phone", "address", "stall", "shop", "notes", "state"]
+
+
+async def _holders(db, me, start, end) -> Rows:
+    return [[r[n] for n in HOLDERS] for r in await holders(db, me, start, end)]
+
+
+async def _holders_by_district(db, me, start, end, district=None) -> Rows:
+    return [[r[n] for n in BY_DISTRICT] for r in await holders(db, me, start, end, district)]
+
+
 REPORTS = {r.code: r for r in [
     Report("RPT-01", "Staff access register", "iam", ["Reference", "Office code", "Office name"], _access),
     Report("RPT-02", "Administrative geography register", "geo", ["Reference", "Authority", "Branch code", "Name (Khmer)", "Name (English)"], _geography),
@@ -184,4 +203,9 @@ REPORTS = {r.code: r for r in [
     Report("RPT-17", "Certificate language readiness", "loc", ["Form type", "Variant", "Revision", "Language", "Font", "Proof", "Reviewer"], _readiness, "All templates, whatever the period"),
     Report("RPT-18", "Privacy request queue", "gov", ["Case ID", "Request", "Answer until", "State", "Decision", "Link works until"], _privacy, "By the day of the deadline"),
     Report("RPT-19", "Regional recovery evidence", "ops", ["Region", "Restored backup", "Epoch", "Minutes", "Source of the evidence", "State", "Differences"], _recovery),
+    # Not in the SRS catalogue: the two lists that the office printed from Access (Appendix K, qrymonthlyreports1 and qrymonthlyreportdistricts)
+    Report("RPT-20", "Licence holders", "lic", ["No.", "Name (Khmer)", "Name (English)", "Gender", "Birth year", "Phone", "Address", "Place of business", "Notes", "State"], _holders,
+           "Letters issued on these days. Imported ones are listed before they are verified", personal=True, page=holder_page),
+    Report("RPT-21", "Licence holders by district", "lic", ["No.", "Letter no.", "Name (Khmer)", "Name (English)", "Gender", "Age", "Phone", "Address", "Stall number", "Trading name", "Notes", "State"], _holders_by_district,
+           "The age is counted in the year of issue", personal=True, by_district=True, page=holder_page),
 ]}

@@ -2,6 +2,7 @@
 
     approved template + sealed letter -> certificate -> print job: one original per document and language -> reprint: marked copy
 """
+import uuid
 from datetime import timedelta
 from decimal import Decimal
 from typing import Any, Optional
@@ -20,13 +21,13 @@ from app.models.printing import Certificate, PrintJob, Receipt, Reprint
 from app.resources import letters
 from app.resources.applicants import short
 from app.resources.intake import of_application, seal
-from app.resources.languages import missing_proofs, national_heading, reference_of, signed_proof
-from app.resources.letters import LIVE, of_letter
+from app.resources.languages import khmer_name, missing_proofs, national_heading, reference_of, signed_proof
+from app.resources.letters import LIVE, USUAL, of_letter
 from app.services import layouts
 from app.services.attachments import digest as file_digest
 from app.services.common import get_system_settings
 from app.services.engine import Action, Ctx, F, Resource, register
-from app.services.policy import LANGUAGE_TAG, currency_rule_at, quantize
+from app.services.policy import LANGUAGE_TAG, currency_rule_at, format_civil, quantize
 from app.services.print_files import COPY, keep, stored
 
 PRINT_AGAIN = timedelta(minutes=15)        # a jam or a reload right after the first print is no second print
@@ -73,7 +74,7 @@ async def _template_extra(ctx: Ctx, row: Template) -> dict:
 register(Resource(
     path="templates", module="doc", model=Template, title="Templates", ui="UI-DOC-01", api=1, purpose="Select the old-licence request layout for renewal and the new-licence layout for a first request.",
     label=lambda r: f"{r.form_kind} {r.variant} · {r.locale} · {r.revision_no}", search=["form_kind", "locale"], states=["DRAFT", "PUBLISHED", "SUPERSEDED", "RETIRED"], duplicate="DUPLICATE_TEMPLATE",
-    fields=[F("form_kind", "Form", options=list(layouts.FORMS), max=40, edit=False), F("variant", "Variant", options=layouts.VARIANTS, default="A", max=20, edit=False, help="A: whole page with heading. B: for paper with a printed letterhead."),
+    fields=[F("form_kind", "Form", options=list(layouts.FORMS), max=40, edit=False), F("variant", "Variant", options=layouts.VARIANTS, default="A", max=20, edit=False, help="A: whole page with heading. B: for paper with a printed letterhead. C: the pages of the old Access database."),
             F("locale", "Language", pattern=LANGUAGE_TAG, max=20, edit=False, help="A tag such as km or en"), F("paper_format", "Paper", options=["A4", "LETTER"], default="A4", max=20), F("revision_no", "Revision", "int", write=False)],
     before_create=_template_create, extra=_template_extra,
     actions=[Action("publish", "Publish", _publish, states=["DRAFT"], api="API-DOC-005", help="Needs a signed proof in every official language (Template reviews). Replaces the revision before."),
@@ -85,7 +86,7 @@ async def _draw(ctx: Ctx, template: Template, content: dict[str, Any], created, 
     proof = await _approved(ctx, template)
     pack = await ctx.get(LocalePack, proof.locale_pack_id, "locale_pack_id")
     data, findings = layouts.draw(template.form_kind, template.variant, layouts.Words(template.locale, pack.strings), content, office=ctx.tenant.office_name, heading=await national_heading(ctx), paper=template.paper_format,
-                                  reference=reference_of(template, pack, reference), created=as_utc(created), right_to_left=pack.direction == "rtl")
+                                  reference=reference_of(template, pack, reference), created=as_utc(created), right_to_left=pack.direction == "rtl", office_kh=await khmer_name(ctx))
     if findings:
         raise conflict("TEXT_DOES_NOT_FIT", "This text cannot be printed with the template: " + "; ".join(findings) + ".", "មិនអាចបោះពុម្ពអត្ថបទនេះជាមួយគំរូនេះបានទេ។", {"findings": findings})
     return data, proof
@@ -255,13 +256,36 @@ async def _job_create(ctx: Ctx, data: dict) -> None:
         data["template_id"] = (await _published(ctx, kind)).id
 
 
+def _home(home: dict[str, Any], tag: str) -> str:
+    """House, street and places of the applicant in one line, the smallest place first."""
+    house, street = ("ផ្ទះលេខ", "ផ្លូវលេខ") if tag == "kh" else ("House", "Street")
+    parts = [f"{house} {home['house_no']}" if home.get("house_no") else "", f"{street} {home['street_no']}" if home.get("street_no") else "", *(p.get(f"name_{tag}") or "" for p in reversed(home.get("path") or []))]
+    return ", ".join(filter(None, parts))
+
+
+async def _predecessor(ctx: Ctx, payload: dict[str, Any]) -> dict[str, Any]:
+    """Day and year of the letter that a renewal goes on from, for the formal request (layout C)."""
+    known = (payload.get("renewal") or {}).get("predecessor")
+    letter = await ctx.db.get(Letter, uuid.UUID(known)) if known else None
+    if letter is None:
+        return {}
+    year = await ctx.db.get(OperationYear, letter.operation_year_id) if letter.operation_year_id else None
+    return {"licence_year": year.year_value if year else None, **({"date_kh": format_civil(letter.civil_date, USUAL["km"]), "date_en": format_civil(letter.civil_date, USUAL["en"])} if letter.civil_date else {})}
+
+
 async def _receipt_content(ctx: Ctx, receipt: Receipt) -> dict[str, Any]:
     case = await ctx.get(Application, receipt.application_id, "application_id")
     person, year = await ctx.get(Customer, case.customer_id, "customer_id"), await ctx.get(OperationYear, case.operation_year_id, "operation_year_id")
     clerk, rule = await ctx.db.get(User, receipt.decided_by), await ctx.db.get(CurrencyRule, receipt.currency_rule_id) if receipt.currency_rule_id else None
     zone: ZoneInfo = ctx.me.zone
+    # From the frozen request and not from the records of today, so that the same receipt can be made again (FR-158)
+    filed = (await ctx.db.execute(select(Submission).where(Submission.application_id == case.id, Submission.state == "FROZEN", func.coalesce(Submission.decided_at, Submission.created_at) <= receipt.decided_at).order_by(Submission.revision_no.desc()).limit(1))).scalar_one_or_none()
+    facts = (filed.payload if filed else None) or {}
+    home = ((facts.get("applicant") or {}).get("addresses") or {}).get("current") or {}
+    day = as_utc(receipt.decided_at).astimezone(zone).date()
     return {"receipt_no": receipt.receipt_no, "request_kind": case.request_kind, "application": short(case.id), "licence_year": year.year_value, "received_on": str(as_utc(case.submitted_at if receipt.receipt_kind == "ACKNOWLEDGEMENT" else receipt.decided_at).astimezone(zone).date()),
             "received_by_en": clerk.full_name_en if clerk else ctx.tenant.office_name, "received_by_kh": (clerk.full_name_km or clerk.full_name_en) if clerk else ctx.tenant.office_name, "applicant": {n: getattr(person, n) for n in ("family_kh", "given_kh", "family_en", "given_en")},
+            "premises": facts.get("premises") or {}, "home_kh": _home(home, "kh"), "home_en": _home(home, "en"), "day_kh": format_civil(day, USUAL["km"]), "day_en": format_civil(day, USUAL["en"]),
             **({"amount": f"{receipt.amount:,.{rule.fraction_digits}f}", "currency": receipt.currency} if rule else {})}
 
 
@@ -270,7 +294,7 @@ async def _job_file(ctx: Ctx, row: PrintJob, template: Template) -> bytes:
         revision = await ctx.get(Submission, row.submission_id, "submission_id")
         if revision.state != "FROZEN" or not revision.payload:
             raise conflict("NOT_SUBMITTED", "Only a submitted revision can be printed.", "អាចបោះពុម្ពបានតែកំណែដែលបានដាក់ប៉ុណ្ណោះ។", {"state": revision.state})
-        return (await _draw(ctx, template, revision.payload, revision.decided_at or revision.created_at, f"{short(revision.application_id)} · {revision.revision_no} · {revision.digest[:12]}"))[0]
+        return (await _draw(ctx, template, {**revision.payload, "predecessor": await _predecessor(ctx, revision.payload)}, revision.decided_at or revision.created_at, f"{short(revision.application_id)} · {revision.revision_no} · {revision.digest[:12]}"))[0]
     receipt = await ctx.get(Receipt, row.receipt_id, "receipt_id")
     if receipt.state != "RECORDED":
         raise conflict("NOT_RECORDED", "Record the receipt first.", "សូមកត់ត្រាបង្កាន់ដៃជាមុនសិន។", {"state": receipt.state})

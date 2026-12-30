@@ -1631,7 +1631,6 @@
   "One total per currency. Different currencies are never added together.": "ចំនួនសរុបមួយក្នុងមួយរូបិយប័ណ្ណ។ រូបិយប័ណ្ណខុសគ្នាមិនត្រូវបានបូកបញ្ចូលគ្នាទេ។",
   "Compare with the report of the old database": "ប្រៀបធៀបជាមួយរបាយការណ៍នៃមូលដ្ឋានទិន្នន័យចាស់",
   "Old report": "របាយការណ៍ចាស់",
-  "The old report listed every letter with status 0 whose applicant has a complete address, and had no month. Use it only to check the migration; the monthly totals do not come from it.": "របាយការណ៍ចាស់បានរាយលិខិតទាំងអស់ដែលមានស្ថានភាព 0 ហើយអ្នកស្នើសុំមានអាសយដ្ឋានពេញលេញ ដោយគ្មានខែ។ ប្រើវាសម្រាប់តែពិនិត្យការផ្ទេរទិន្នន័យប៉ុណ្ណោះ។ ចំនួនសរុបប្រចាំខែមិនមកពីវាទេ។",
   "Print the request form": "បោះពុម្ពទម្រង់ពាក្យស្នើសុំ",
   "Open the preview": "បើកមើលជាមុន",
   "Open the original": "បើកច្បាប់ដើម",
@@ -1672,7 +1671,6 @@
   "Needs a signed proof in every official language (Template reviews). Replaces the revision before.": "ត្រូវការភស្តុតាងដែលបានចុះហត្ថលេខាជាភាសាផ្លូវការនីមួយៗ (ការពិនិត្យគំរូ)។ ជំនួសកំណែមុន។",
   "Number the rows": "ដាក់លេខរៀង",
   "Form": "ទម្រង់",
-  "A: whole page with heading. B: for paper with a printed letterhead.": "A៖ ទំព័រពេញមានក្បាលលិខិត។ B៖ សម្រាប់ក្រដាសដែលមានក្បាលលិខិតបោះពុម្ពរួច។",
   "No.": "ល.រ",
   "Only for a payment: USD or KHR": "សម្រាប់តែការបង់ប្រាក់៖ USD ឬ KHR",
   "Use local month boundaries with an exclusive upper limit.": "ប្រើព្រំដែនខែតាមម៉ោងក្នុងស្រុក ដោយមិនរាប់បញ្ចូលដែនកំណត់ខាងលើ។",
@@ -1775,5 +1773,16 @@
   "Request for a new money changer licence": "ពាក្យស្នើសុំអាជ្ញាបណ្ណប្តូរប្រាក់ថ្មី",
   "Request to renew a money changer licence": "ពាក្យស្នើសុំបន្តអាជ្ញាបណ្ណប្តូរប្រាក់",
   "Acknowledgement of a filed application": "បង្កាន់ដៃទទួលពាក្យស្នើសុំ",
-  "Payment receipt": "បង្កាន់ដៃបង់ប្រាក់"
+  "Payment receipt": "បង្កាន់ដៃបង់ប្រាក់",
+  "The old report listed every letter with status 0 whose applicant, province, district and commune were known, and had no month. Use it only to check the migration; the monthly totals do not come from it.": "របាយការណ៍ចាស់រាយបញ្ជីលិខិតទាំងអស់ដែលមានស្ថានភាព 0 ហើយស្គាល់អ្នកស្នើសុំ ខេត្ត ស្រុក និងឃុំ ដោយគ្មានខែ។ សូមប្រើវាសម្រាប់ពិនិត្យការនាំចូលទិន្នន័យប៉ុណ្ណោះ។ ចំនួនសរុបប្រចាំខែមិនបានមកពីវាទេ។",
+  "Licence holders": "អាជីវករទទួលលិខិតអនុញ្ញាត",
+  "Licence holders by district": "អាជីវករទទួលលិខិតអនុញ្ញាតតាមស្រុក",
+  "Birth year": "ឆ្នាំកំណើត",
+  "Age": "អាយុ",
+  "Place of business": "ទីតាំងអាជីវកម្ម",
+  "Stall number": "លេខតូប",
+  "All districts": "ស្រុកទាំងអស់",
+  "Letters issued on these days. Imported ones are listed before they are verified": "លិខិតដែលបានចេញក្នុងថ្ងៃទាំងនេះ។ លិខិតនាំចូលត្រូវបានរាយបញ្ជី ទោះមិនទាន់ផ្ទៀងផ្ទាត់ក៏ដោយ",
+  "The age is counted in the year of issue": "អាយុគិតត្រឹមឆ្នាំចេញលិខិត",
+  "A: whole page with heading. B: for paper with a printed letterhead. C: the pages of the old Access database.": "A៖ ទំព័រពេញមានក្បាលលិខិត។ B៖ សម្រាប់ក្រដាសដែលមានក្បាលលិខិតបោះពុម្ពរួច។ C៖ ទំព័រដូចមូលដ្ឋានទិន្នន័យ Access ចាស់។"
 }

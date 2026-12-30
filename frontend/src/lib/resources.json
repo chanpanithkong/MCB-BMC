@@ -6033,9 +6033,10 @@
     "edit": false,
     "options": [
      "A",
-     "B"
+     "B",
+     "C"
     ],
-    "help": "A: whole page with heading. B: for paper with a printed letterhead.",
+    "help": "A: whole page with heading. B: for paper with a printed letterhead. C: the pages of the old Access database.",
     "default": "A",
     "max": 20
    },

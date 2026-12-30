@@ -15,13 +15,14 @@ from app.core.database import get_db
 from app.core.deps import CurrentUser, check_assurance, get_client_ip, get_current_user, require_permission
 from app.core.exceptions import AppException, conflict, forbidden, not_found, unprocessable
 from app.models.base import as_utc, utc_now
+from app.models.geography import District
 from app.models.jurisdiction import Jurisdiction, LicenceClass
 from app.models.languages import TemplateReview
 from app.resources.languages import missing_proofs, render_proof
 from app.resources.privacy import approved_fields, collect
 from app.schemas.common import ok
 from app.services import access_import, documents
-from app.services.common import record_audit_log
+from app.services.common import get_system_settings, record_audit_log
 from app.services.engine import RESOURCES, Ctx, audit, serialize
 from app.services.geo_files import read_places, write_places
 from app.services.policy import currency_rule_at, merged_strings, policy_at, published_packs, quantize, totals_by_currency
@@ -167,29 +168,36 @@ async def writer_state(me: CurrentUser = Depends(get_current_user), db: AsyncSes
 
 # ─── Reports ───────────────────────────────────────────────────────────────
 @router.get("/reports", tags=["Reports"])
-async def list_reports(me: CurrentUser = Depends(get_current_user)):
-    return ok([{"code": r.code, "title": r.title, "columns": r.columns, "note": r.note} for r in REPORTS.values() if me.has_permission(r.module, "V")])
+async def list_reports(me: CurrentUser = Depends(get_current_user), db: AsyncSession = Depends(get_db)):
+    mine = [r for r in REPORTS.values() if r.allowed(me)]
+    districts = [{"id": str(d.id), "code": d.district_code, "name_kh": d.name_kh, "name_en": d.name_en} for d in (await db.execute(select(District).order_by(District.district_code))).scalars()] if any(r.by_district for r in mine) else []
+    return ok([{"code": r.code, "title": r.title, "columns": r.columns, "note": r.note, **({"districts": districts} if r.by_district else {})} for r in mine])
 
 
 @router.get("/reports/{code}", tags=["Reports"])
-async def run_report(code: str, request: Request, date_from: Optional[date] = None, date_to: Optional[date] = None, format: str = Query("json", pattern="^(json|csv|xlsx|pdf)$"),
+async def run_report(code: str, request: Request, date_from: Optional[date] = None, date_to: Optional[date] = None, district_id: Optional[uuid.UUID] = None, format: str = Query("json", pattern="^(json|csv|xlsx|pdf)$"),
                      me: CurrentUser = Depends(get_current_user), db: AsyncSession = Depends(get_db)):
     report = REPORTS.get(code.upper())
     if report is None:
         raise not_found("Report")
-    if not me.has_permission(report.module, "V"):
+    if not report.allowed(me):
         raise forbidden()
+    if district_id and not report.by_district:
+        raise unprocessable("ERR_VALIDATION_FAILED", "This report has no choice of district", "របាយការណ៍នេះមិនមានជម្រើសស្រុកទេ", [{"field": "district_id"}])
+    district = await db.get(District, district_id) if district_id else None
+    if district_id and district is None:
+        raise unprocessable("ERR_VALIDATION_FAILED", "This district does not exist", "មិនមានស្រុកនេះទេ", [{"field": "district_id"}])
     end = date_to or me.today()
     start = date_from or end - timedelta(days=365)
     if start > end:
         raise unprocessable("ERR_VALIDATION_FAILED", "The first day is after the last one", "ថ្ងៃដំបូងនៅក្រោយថ្ងៃចុងក្រោយ", [{"field": "date_from"}])
     if format != "json":
         check_assurance(me)
-    rows = await report.run(db, me, start, end)
+    rows = await report.run(db, me, start, end, *([district_id] if report.by_district else []))
     if format == "json":
         return ok({"code": report.code, "title": report.title, "note": report.note, "columns": report.columns, "date_from": str(start), "date_to": str(end), "rows": rows[:1000], "total": len(rows)})
     await record_audit_log(db, user_id=me.id, role_code=me.role_code[:40], client_ip=get_client_ip(request), endpoint=request.url.path, action="EXPORT", entity_type="reports", entity_id=report.code,
-                           new_values={"format": format, "rows": len(rows), "date_from": str(start), "date_to": str(end)}, actor_ref=me.username)
+                           new_values={"format": format, "rows": len(rows), "date_from": str(start), "date_to": str(end), **({"district_id": str(district_id)} if district_id else {})}, actor_ref=me.username)
     await db.commit()
     now = utc_now()
     if format == "csv":
@@ -199,5 +207,9 @@ async def run_report(code: str, request: Request, date_from: Optional[date] = No
     else:
         if len(rows) > 5000:
             raise unprocessable("REPORT_TOO_LONG", "More than 5,000 lines. Choose a shorter period or Excel.", "លើសពី 5,000 ជួរ។ សូមជ្រើសរើសរយៈពេលខ្លីជាងនេះ ឬ Excel។", [{"field": "date_from"}])
+        if report.page:
+            names = await get_system_settings(db)
+            data = await asyncio.to_thread(report.page, report.columns, rows, start, end, names.org_name_km or me.tenant.office_name, district.name_kh if district else "", me.user.full_name_km or me.user.full_name_en, now.astimezone(me.zone), f"{report.code} · {now.astimezone(me.zone):%Y-%m-%d %H:%M} · {me.username}")
+            return download(data, f"{report.code}_{start}_{end}.{format}", format)
         data = await asyncio.to_thread(documents.table_pdf, f"{report.code} {report.title}", f"{start} – {end}. {report.note}".strip(), f"{me.tenant.office_code} · {me.tenant.office_name}", report.columns, rows, now, f"{now.astimezone(me.zone):%Y-%m-%d %H:%M} · {me.username}")
     return download(data, f"{report.code}_{start}_{end}.{format}", format)

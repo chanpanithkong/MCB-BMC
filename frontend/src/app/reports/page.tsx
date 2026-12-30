@@ -12,6 +12,7 @@ interface Report {
   title: string;
   note: string;
   columns: string[];
+  districts?: { id: string; code: string; name_kh: string; name_en: string }[];
 }
 
 interface Answer extends Report {
@@ -22,11 +23,12 @@ interface Answer extends Report {
 }
 
 export default function ReportsPage() {
-  const { tr, user } = useAuth();
+  const { tr, user, lang } = useAuth();
   const [list, setList] = useState<Report[] | null>(null);
   const [code, setCode] = useState("");
   const [from, setFrom] = useState("");
   const [to, setTo] = useState("");
+  const [district, setDistrict] = useState("");
   const [answer, setAnswer] = useState<Answer | null>(null);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
@@ -36,7 +38,7 @@ export default function ReportsPage() {
     apiFetch<Report[]>("/reports").then((r) => { setList(r); setCode(r[0]?.code ?? ""); }).catch((e) => setError(e.message));
   }, []);
 
-  const query = (format: string) => `/reports/${code}?${new URLSearchParams({ format, ...(from ? { date_from: from } : {}), ...(to ? { date_to: to } : {}) })}`;
+  const query = (format: string) => `/reports/${code}?${new URLSearchParams({ format, ...(from ? { date_from: from } : {}), ...(to ? { date_to: to } : {}), ...(chosen?.districts && district ? { district_id: district } : {}) })}`;
   const doing = async (work: () => Promise<void>) => {
     setBusy(true);
     setError("");
@@ -66,6 +68,14 @@ export default function ReportsPage() {
             <Field label="From" htmlFor="from"><Input id="from" type="date" max={to || user?.today} value={from} onChange={(e) => setFrom(e.target.value)} /></Field>
             <Field label="To" htmlFor="to"><Input id="to" type="date" min={from} value={to} onChange={(e) => setTo(e.target.value)} /></Field>
           </div>
+          {chosen.districts && (
+            <Field label="District" htmlFor="district">
+              <Select id="district" value={district} onChange={(e) => { setDistrict(e.target.value); setAnswer(null); }}>
+                <option value="">{tr("All districts")}</option>
+                {chosen.districts.map((d) => <option key={d.id} value={d.id}>{`${d.code} · ${lang === "km" ? d.name_kh : d.name_en}`}</option>)}
+              </Select>
+            </Field>
+          )}
           <p className="text-xs text-muted-foreground khmer-safe">{chosen.note && `${tr(chosen.note)} `}{tr("Without days the report covers the last 365 days.")}</p>
           <div className="flex flex-wrap gap-2">
             <Button disabled={busy} onClick={() => doing(async () => { setAnswer(await apiFetch<Answer>(query("json"))); pager.setPage(1); })}><Play className="size-4" /> {tr("Show")}</Button>

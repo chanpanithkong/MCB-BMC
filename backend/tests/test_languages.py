@@ -83,7 +83,7 @@ async def test_ac139_ac140_release_waits_for_every_proof(people, own_db):
     office = await new_office(people, ("km", "en"))
     language, registrar = await people("language"), await people("registrar")
     packs = {"en": await pack(people, office, "en"), "km": await pack(people, office, "km", "en")}
-    templates = {(t.form_kind, t.locale): str(t.id) for t in (await own_db.execute(select(Template))).scalars()}
+    templates = {(t.form_kind, t.locale): str(t.id) for t in (await own_db.execute(select(Template).where(Template.variant == "A"))).scalars()}
 
     async def signed(kind, lang):
         row = await language.create("template-reviews", template_id=templates[(kind, lang)], locale_pack_id=packs[lang]["id"], longest_name="កែវ វិជ្ជា Keo Vichea Sovannara", longest_address="តូបលេខ ០០៧ ផ្លូវលេខ ២៧១ សង្កាត់ផ្សារថ្មីទី១ រាជធានីភ្នំពេញ " * 2)
